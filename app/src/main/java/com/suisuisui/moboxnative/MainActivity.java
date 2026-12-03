@@ -2,6 +2,8 @@ package com.suisuisui.moboxnative;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
 import android.net.Uri;
 import android.app.AlertDialog;
 import android.os.Bundle;
@@ -125,6 +127,13 @@ public final class MainActivity extends Activity {
         Uri uri=data.getData();
         worker.execute(()->{
             try{
+                String displayName=null;
+                try(Cursor cursor=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
+                    if(cursor!=null && cursor.moveToFirst())
+                        displayName=cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME));
+                }
+                if(displayName==null || !displayName.toLowerCase(java.util.Locale.ROOT).endsWith(".exe"))
+                    throw new IllegalArgumentException("The selected document is not a Windows .exe file");
                 File dir=new File(new File(new File(getFilesDir(),"containers"),cfg.id),"games");
                 if(!dir.isDirectory() && !dir.mkdirs())throw new IllegalStateException("Cannot create game library");
                 File exe=new File(dir,"selected-game.exe");
