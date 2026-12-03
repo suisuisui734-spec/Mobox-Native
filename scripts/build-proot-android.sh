@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+NDK="${ANDROID_NDK_HOME:-${1:-}}"
+OUTPUT="${2:-dist/proot-aarch64}"
+PROOT_SOURCE="${PROOT_SOURCE:-upstream/proot}"
+TALLOC_VERSION="2.5.0"
+TALLOC_SHA256="912afa237510ae542a7733998eb18a12bcda35ab6729c8e2ddb43e8d0ebab007"
+PROOT_COMMIT="c0b2d098469a64a88c0a7e240b1a1dc252988cdb"
+
+if [[ -z "$NDK" || ! -d "$NDK/toolchains/llvm" ]]; then
+  echo "Set ANDROID_NDK_HOME to an installed Android NDK." >&2
+  exit 2
+fi
+for tool in curl tar sha256sum readelf; do command -v "$tool" >/dev/null; done
+HOST_TAG="linux-x86_64"
+TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/$HOST_TAG"
+[[ -x "$TOOLCHAIN/bin/aarch64-linux-android26-clang" ]] || { echo "NDK ARM64 compiler missing." >&2; exit 2; }
+CC="$TOOLCHAIN/bin/aarch64-linux-android26-clang"
+PREFIX="$(pwd)/build/proot-prefix"
+WORK="$(pwd)/build/proot"
+mkdir -p "$PREFIX/lib" "$PREFIX/include" "$WORK" "$OUTPUT"
+
+# Build the pinned Samba talloc dependency as a static Android library.
+TALLOC_ARCHIVE="$WORK/talloc-$TALLOC_VERSION.tar.gz"
+curl -fL --retry 3 "https://www.samba.org/ftp/talloc/talloc-$TALLOC_VERSION.tar.gz" -o "$TALLOC_ARCHIVE"
+echo "$TALLOC_SHA256  $TALLOC_ARCHIVE" | sha256sum -c -
+mkdir -p "$WORK/talloc-src"
+tar -xzf "$TALLOC_ARCHIVE" -C "$WORK/talloc-src" --strip-components=1
+cp "$WORK/talloc-src/talloc.h" "$PREFIX/include/talloc.h"
+cat > "$WORK/talloc-src/cross-answers.txt" <<'ANSWERS'
+Checking uname sysname type: "Linux"
+Checking uname machine type: "dontcare"
+Checking uname release type: "dontcare"
+Checking uname version type: "dontcare"
+Checking simple C program: OK
+building library support: OK
+Checking for large file support: OK
+Checking for -D_FILE_OFFSET_BITS=64: OK
+Checking for WORDS_BIGENDIAN: OK
+Checking for C99 vsnprintf: OK
+Checking for HAVE_SECURE_MKSTEMP: OK
+rpath library support: OK
+-Wl,--version-script support: FAIL
+Checking correct behavior of strtoll: OK
+Checking correct behavior of strptime: OK
+Checking for HAVE_IFACE_GETIFADDRS: OK
+Checking for HAVE_IFACE_IFCONF: OK
+Checking for HAVE_IFACE_IFREQ: OK
+Checking getconf LFS_CFLAGS: OK
+Checking for large file support without additional flags: OK
+Checking for working strptime: OK
+Checking for HAVE_SHARED_MMAP: OK
+Checking for HAVE_MREMAP: OK
+Checking for HAVE_INCOHERENT_MMAP: OK
+Checking getconf large file support flags work: OK
+ANSWERS
+(
+  cd "$WORK/talloc-src"
+  export CC AR="$TOOLCHAIN/bin/llvm-ar" RANLIB="$TOOLCHAIN/bin/llvm-ranlib"
+  export CFLAGS="-O2 -fPIC"
+  ./configure --prefix="$PREFIX" --disable-rpath --disable-python --cross-compile --cross-answers=cross-answers.txt
+  make -j"${BUILD_JOBS:-2}"
+  "$TOOLCHAIN/bin/llvm-ar" rcs "$PREFIX/lib/libtalloc.a" bin/default/talloc*.o
+)
+
+if [[ ! -f "$PROOT_SOURCE/src/GNUmakefile" ]]; then
+  echo "Pinned Termux PRoot source missing at $PROOT_SOURCE" >&2
+  exit 2
+fi
+ACTUAL_COMMIT="$(git -C "$PROOT_SOURCE" rev-parse HEAD)"
+[[ "$ACTUAL_COMMIT" == "$PROOT_COMMIT" ]] || { echo "Unexpected PRoot source revision: $ACTUAL_COMMIT" >&2; exit 3; }
+
+(
+  cd "$PROOT_SOURCE/src"
+  export CC AR="$TOOLCHAIN/bin/llvm-ar" RANLIB="$TOOLCHAIN/bin/llvm-ranlib"
+  export STRIP="$TOOLCHAIN/bin/llvm-strip"
+  export CPPFLAGS="-I$PREFIX/include -DARG_MAX=131072 -DVERSION=\\"5.1.107.104\\""
+  export CFLAGS="-O2 -fPIC"
+  export LDFLAGS="-L$PREFIX/lib"
+  make -j"${BUILD_JOBS:-2}" PROOT_UNBUNDLE_LOADER="$OUTPUT/libexec/proot"
+  make install PREFIX="$OUTPUT" PROOT_UNBUNDLE_LOADER="$OUTPUT/libexec/proot"
+)
+install -m 0644 "$PROOT_SOURCE/COPYING" "$OUTPUT/COPYING"
+printf '%s\n' "$PROOT_COMMIT" > "$OUTPUT/UPSTREAM-COMMIT.txt"
+{
+  echo "Target: Android arm64-v8a / Bionic"
+  echo "NDK API: 26"
+  echo "PRoot upstream: $PROOT_COMMIT"
+  echo "talloc version: $TALLOC_VERSION"
+  echo "talloc SHA-256: $TALLOC_SHA256"
+  echo "PRoot is a rootless ptrace-based Linux userspace launcher."
+  echo "Android device execution and SELinux/ptrace behavior still require physical-device validation."
+  readelf -h "$OUTPUT/bin/proot" | grep -E 'Class:|Data:|Machine:'
+  echo "Dynamic dependencies:"
+  readelf -d "$OUTPUT/bin/proot" | grep NEEDED || true
+} > "$OUTPUT/BUILD-INFO.txt"
+readelf -h "$OUTPUT/bin/proot" | grep -Eq 'Machine:.*AArch64'
+if readelf -d "$OUTPUT/bin/proot" | grep -q 'libtalloc'; then
+  echo "talloc must be statically linked into PRoot." >&2
+  exit 4
+fi

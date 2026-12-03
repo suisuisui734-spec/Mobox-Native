@@ -1,0 +1,49 @@
+name: Build Android PRoot launcher
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/build-proot-android.sh'
+      - '.github/workflows/build-proot-android.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/build-proot-android.sh'
+      - '.github/workflows/build-proot-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: project
+      - uses: actions/checkout@v4
+        with:
+          repository: termux/proot
+          ref: c0b2d098469a64a88c0a7e240b1a1dc252988cdb
+          path: upstream/proot
+      - name: Set up Android NDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: 15859902
+          accept-android-sdk-licenses: 'true'
+          packages: 'ndk;27.2.12479018'
+      - name: Build static-dependency PRoot for Android ARM64
+        run: |
+          cd project
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018" \
+            BUILD_JOBS=2 ./scripts/build-proot-android.sh "$ANDROID_HOME/ndk/27.2.12479018" ../dist/proot-aarch64
+      - name: Upload PRoot component
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobox-proot-android-arm64
+          path: dist/proot-aarch64
+          if-no-files-found: error
+          retention-days: 30
