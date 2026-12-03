@@ -1,40 +1,48 @@
 package com.suisuisui.moboxnative;
 
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
+import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream;
 import org.junit.Test;
-import java.io.File;
-import java.io.FileOutputStream;
+import java.io.*;
 import java.nio.file.Files;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
 import static org.junit.Assert.*;
 
 public class RuntimeArchiveExtractorTest {
-    private File zip(File dir, String name, String entry, String value) throws Exception {
+    private File zip(File dir,String name,String entry,String value) throws Exception {
         File f=new File(dir,name);
-        try(ZipOutputStream out=new ZipOutputStream(new FileOutputStream(f))){
-            out.putNextEntry(new ZipEntry(entry));
-            out.write(value.getBytes("UTF-8"));
-            out.closeEntry();
+        try(java.util.zip.ZipOutputStream out=new java.util.zip.ZipOutputStream(new FileOutputStream(f))) {
+            out.putNextEntry(new java.util.zip.ZipEntry(entry)); out.write(value.getBytes("UTF-8")); out.closeEntry();
         }
         return f;
     }
-
-    @Test public void extractsNormalZipIntoTarget() throws Exception {
-        File temp=Files.createTempDirectory("mobox-extract").toFile();
-        File archive=zip(temp,"ok.zip","bin/hello","hello");
-        File target=new File(temp,"root");
-        RuntimeArchiveExtractor.extractZip(archive,target);
-        assertEquals("hello",new String(Files.readAllBytes(new File(target,"bin/hello").toPath()),"UTF-8"));
-    }
-
-    @Test public void rejectsParentTraversal() throws Exception {
-        File temp=Files.createTempDirectory("mobox-traversal").toFile();
-        File archive=zip(temp,"bad.zip","../escape","bad");
-        try {
-            RuntimeArchiveExtractor.extractZip(archive,new File(temp,"root"));
-            fail("Traversal must be rejected");
-        } catch (java.io.IOException expected) {
-            assertFalse(new File(temp,"escape").exists());
+    private File tar(File dir,String name,String entry,String value) throws Exception {
+        File f=new File(dir,name);
+        try(TarArchiveOutputStream out=new TarArchiveOutputStream(new FileOutputStream(f))) {
+            byte[] data=value.getBytes("UTF-8"); TarArchiveEntry e=new TarArchiveEntry(entry);
+            e.setSize(data.length); e.setMode(0755); out.putArchiveEntry(e); out.write(data); out.closeArchiveEntry(); out.finish();
         }
+        return f;
+    }
+    @Test public void extractsNormalZip() throws Exception {
+        File temp=Files.createTempDirectory("mobox-zip").toFile();
+        RuntimeArchiveExtractor.extractZip(zip(temp,"ok.zip","bin/app","hello"),new File(temp,"root"));
+        assertEquals("hello",new String(Files.readAllBytes(new File(temp,"root/bin/app").toPath()),"UTF-8"));
+    }
+    @Test public void rejectsZipTraversal() throws Exception {
+        File temp=Files.createTempDirectory("mobox-zip-bad").toFile();
+        try { RuntimeArchiveExtractor.extractZip(zip(temp,"bad.zip","../escape","x"),new File(temp,"root")); fail(); }
+        catch(IOException expected) { assertFalse(new File(temp,"escape").exists()); }
+    }
+    @Test public void extractsTarAndExecutableBit() throws Exception {
+        File temp=Files.createTempDirectory("mobox-tar").toFile();
+        RuntimeArchiveExtractor.extractTar(tar(temp,"runtime.tar","usr/bin/runner","hello"),new File(temp,"root"));
+        File runner=new File(temp,"root/usr/bin/runner");
+        assertEquals("hello",new String(Files.readAllBytes(runner.toPath()),"UTF-8"));
+        assertTrue(runner.canExecute());
+    }
+    @Test public void rejectsTarTraversal() throws Exception {
+        File temp=Files.createTempDirectory("mobox-tar-bad").toFile();
+        try { RuntimeArchiveExtractor.extractTar(tar(temp,"bad.tar","../escape","x"),new File(temp,"root")); fail(); }
+        catch(IOException expected) { assertFalse(new File(temp,"escape").exists()); }
     }
 }

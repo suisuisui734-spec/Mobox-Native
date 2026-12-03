@@ -26,8 +26,9 @@ public final class RuntimeCatalog {
                 throw new IllegalArgumentException("Pinned SHA-256 required");
             if (sizeBytes <= 0 || sizeBytes > 4L * 1024 * 1024 * 1024)
                 throw new IllegalArgumentException("Invalid package size");
-            if (!"zip".equals(archiveFormat))
-                throw new IllegalArgumentException("Only ZIP archives are currently supported");
+            if (!"zip".equals(archiveFormat) && !"tar.zst".equals(archiveFormat)
+                    && !"tzst".equals(archiveFormat))
+                throw new IllegalArgumentException("Unsupported archive format");
             this.id=id; this.version=version; this.displayName=displayName; this.abi=abi;
             this.downloadUrl=downloadUrl; this.sha256=sha256.toLowerCase(Locale.ROOT);
             this.sizeBytes=sizeBytes; this.archiveFormat=archiveFormat;

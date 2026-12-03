@@ -9,10 +9,10 @@ The Android app reads `runtime-catalog.json` from this repository's raw HTTPS en
 - `url`: direct HTTPS download URL (redirects are intentionally rejected)
 - `size_bytes`: exact archive size
 - `sha256`: trusted 64-character SHA-256 digest
-- `archive_format`: currently only `zip`
+- `archive_format`: `zip`, `tar.zst`, or `tzst`
 
 The downloader stores the package under the app-private directory `files/runtimes/<id>/<version>/package.verified`. It enforces HTTPS, exact size, a 4 GiB package ceiling, and SHA-256 verification. Redirects are rejected.
 
-ZIP extraction re-hashes the stored archive, rejects absolute paths, traversal components, backslashes, duplicate entries, and expansion beyond configured limits. It extracts to a staging directory and only renames it into place after successful completion. ZIP metadata is not allowed to create symlinks or restore permissions.
+Extraction re-hashes the stored archive and uses a staging directory promoted only after successful completion. ZIP rejects unsafe paths, duplicate entries and excessive expansion. TAR.ZST uses Apache Commons Compress with the Android Zstandard JNI AAR; it rejects unsafe paths, hard links and special device/FIFO entries, allows only relative symlinks contained within the runtime root, preserves executable bits and enforces entry/expansion limits.
 
-**Important limitations:** the catalog remains empty until a real package and its digest are published. This version supports ZIP only; it does not extract `.tar.zst`, `.tzst`, or other archive formats. It does not execute extracted binaries, install Wine/Box64, create Wine prefixes, or launch Windows games. Linux runtime executable permissions and the full Mobox userspace still require a separately reviewed integration.
+**Important limitations:** the catalog remains empty until a real package and its digest are published. TAR.ZST extraction does not make a Linux userspace runnable: this app still does not execute extracted binaries, install Wine/Box64, create Wine prefixes, or launch Windows games. Hard links, device nodes and FIFOs are deliberately rejected.

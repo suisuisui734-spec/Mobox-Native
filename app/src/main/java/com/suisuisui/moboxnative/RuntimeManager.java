@@ -54,8 +54,9 @@ public final class RuntimeManager {
         } finally { c.disconnect(); }
     }
 
-    public static File extractVerifiedZip(Context context, RuntimeCatalog.PackageEntry entry) throws Exception {
-        if (!"zip".equals(entry.archiveFormat)) throw new IllegalArgumentException("Unsupported archive format");
+    public static File extractVerified(Context context, RuntimeCatalog.PackageEntry entry) throws Exception {
+        if (!"zip".equals(entry.archiveFormat) && !"tar.zst".equals(entry.archiveFormat)
+                && !"tzst".equals(entry.archiveFormat)) throw new IllegalArgumentException("Unsupported archive format");
         File archive=new File(versionDir(context,entry),"package.verified");
         if (!archive.isFile() || archive.length()!=entry.sizeBytes)
             throw new SecurityException("Verified package is not present");
@@ -66,7 +67,8 @@ public final class RuntimeManager {
         }
         if (!toHex(md.digest()).equals(entry.sha256)) throw new SecurityException("Stored package digest mismatch");
         File root=new File(versionDir(context,entry),"root");
-        return RuntimeArchiveExtractor.extractZip(archive,root);
+        if ("zip".equals(entry.archiveFormat)) return RuntimeArchiveExtractor.extractZip(archive,root);
+        return RuntimeArchiveExtractor.extractTarZstd(archive,root);
     }
 
     private static String toHex(byte[] bytes) {
