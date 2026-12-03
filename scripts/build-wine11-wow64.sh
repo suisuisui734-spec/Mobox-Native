@@ -25,7 +25,14 @@ fi
 
 # Install the distro's Wine runtime dependency closure into the guest rootfs.
 # The pinned Wine 11 build is installed over the distro package afterwards.
-chroot "$ROOTFS" /bin/sh -c 'export DEBIAN_FRONTEND=noninteractive; apt-get update; apt-get install -y --no-install-recommends wine64 ca-certificates; apt-get clean; rm -rf /var/lib/apt/lists/*'
+# Keep the guest runtime's ELF dependency closure explicit. Wine's Unix
+# ntdll module needs libunwind.so.8; relying on transitive package metadata
+# made the first composite build fail during Wine's install-time checks.
+chroot "$ROOTFS" /bin/sh -c 'export DEBIAN_FRONTEND=noninteractive; apt-get update; apt-get install -y --no-install-recommends wine64 libunwind8 ca-certificates; apt-get clean; rm -rf /var/lib/apt/lists/*; ldconfig'
+test -e "$ROOTFS/lib/x86_64-linux-gnu/libunwind.so.8" -o -e "$ROOTFS/usr/lib/x86_64-linux-gnu/libunwind.so.8" || {
+  echo "Wine rootfs is missing libunwind.so.8 after dependency installation" >&2
+  exit 4
+}
 
 mkdir -p build/wine11
 (
