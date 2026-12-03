@@ -71,6 +71,20 @@ fi
 ACTUAL_COMMIT="$(git -C "$PROOT_SOURCE" rev-parse HEAD)"
 [[ "$ACTUAL_COMMIT" == "$PROOT_COMMIT" ]] || { echo "Unexpected PRoot source revision: $ACTUAL_COMMIT" >&2; exit 3; }
 
+# Android NDK 27 declares basename() in string.h; PRoot's loader has a private
+# word-address helper with the same name. Rename only that private helper.
+python3 - "$PROOT_SOURCE/src/loader/loader.c" <<'PY'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+source = path.read_text()
+if source.count("static inline word_t basename(") != 1 or source.count("name = basename(") != 1:
+    raise SystemExit("Unexpected upstream loader.c; refusing an unreviewed compatibility patch")
+source = source.replace("static inline word_t basename(", "static inline word_t proot_basename(")
+source = source.replace("name = basename(", "name = proot_basename(")
+path.write_text(source)
+PY
+
 (
   cd "$PROOT_SOURCE/src"
   export CC AR="$TOOLCHAIN/bin/llvm-ar" RANLIB="$TOOLCHAIN/bin/llvm-ranlib"
@@ -91,6 +105,7 @@ printf '%s\n' "$PROOT_COMMIT" > "$OUTPUT/UPSTREAM-COMMIT.txt"
   echo "talloc version: $TALLOC_VERSION"
   echo "talloc SHA-256: $TALLOC_SHA256"
   echo "PRoot is a rootless ptrace-based Linux userspace launcher."
+  echo "Local NDK compatibility patch: private loader basename helper renamed to proot_basename."
   echo "Android device execution and SELinux/ptrace behavior still require physical-device validation."
   readelf -h "$OUTPUT/bin/proot" | grep -E 'Class:|Data:|Machine:'
   echo "Dynamic dependencies:"
