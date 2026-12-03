@@ -85,11 +85,21 @@ source = source.replace("name = basename(", "name = proot_basename(")
 path.write_text(source)
 PY
 
+# NDK's strict C mode requires the declarations used by this source file.
+python3 - "$PROOT_SOURCE/src/extension/ashmem_memfd/ashmem_memfd.c" <<'PY'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+source = path.read_text()
+if "#include <string.h>" not in source:
+    path.write_text("#include <string.h>\\n" + source)
+PY
+
 (
   cd "$PROOT_SOURCE/src"
   export CC AR="$TOOLCHAIN/bin/llvm-ar" RANLIB="$TOOLCHAIN/bin/llvm-ranlib"
   export STRIP="$TOOLCHAIN/bin/llvm-strip"
-  export CPPFLAGS="-I$PREFIX/include -include string.h -DARG_MAX=131072 -DVERSION=\\"5.1.107.104\\""
+  export CPPFLAGS="-I$PREFIX/include -DARG_MAX=131072 -DVERSION=\\"5.1.107.104\\""
   export CFLAGS="-O2 -fPIC"
   export LDFLAGS="-L$PREFIX/lib"
   make -j"${BUILD_JOBS:-2}"
@@ -105,7 +115,7 @@ printf '%s\n' "$PROOT_COMMIT" > "$OUTPUT/UPSTREAM-COMMIT.txt"
   echo "talloc version: $TALLOC_VERSION"
   echo "talloc SHA-256: $TALLOC_SHA256"
   echo "PRoot is a rootless ptrace-based Linux userspace launcher."
-  echo "Local NDK compatibility patch: private loader basename helper renamed to proot_basename."
+  echo "Local NDK compatibility patches: rename private loader basename helper; include string.h in ashmem source."
   echo "Android device execution and SELinux/ptrace behavior still require physical-device validation."
   readelf -h "$OUTPUT/bin/proot" | grep -E 'Class:|Data:|Machine:'
   echo "Dynamic dependencies:"
