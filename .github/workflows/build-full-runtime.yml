@@ -1,0 +1,149 @@
+name: Assemble complete Mobox Native runtime
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobox-native-full-runtime
+  cancel-in-progress: false
+
+jobs:
+  proot:
+    name: Build Android ARM64 PRoot
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: project
+      - uses: actions/checkout@v4
+        with:
+          repository: termux/proot
+          ref: c0b2d098469a64a88c0a7e240b1a1dc252988cdb
+          path: upstream/proot
+      - uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: 15859902
+          accept-android-sdk-licenses: 'true'
+          packages: 'ndk;27.2.12479018'
+      - name: Install archive tools
+        run: sudo apt-get update && sudo apt-get install -y zstd
+      - name: Build PRoot
+        run: |
+          cd project
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018" \
+            PROOT_SOURCE="../upstream/proot" BUILD_JOBS=2 \
+            ./scripts/build-proot-android.sh "$ANDROID_HOME/ndk/27.2.12479018" \
+            ../dist/proot-aarch64 ../dist/mobox-proot-android-arm64.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: component-proot-arm64
+          path: dist/mobox-proot-android-arm64.tar.zst
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  box64:
+    name: Build Box64 ARM64 glibc rootfs
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: project
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake git binutils debootstrap zstd ubuntu-keyring
+      - name: Fetch pinned Box64
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/ptitSeb/box64.git upstream/box64
+          git -C upstream/box64 fetch --depth 1 origin 76a690cf67ccdfd45900751873d972954001b12c
+          git -C upstream/box64 checkout --detach FETCH_HEAD
+          test "$(git -C upstream/box64 rev-parse HEAD)" = "76a690cf67ccdfd45900751873d972954001b12c"
+      - name: Build and package ARM64 glibc rootfs
+        run: |
+          cd project
+          BUILD_JOBS=2 ./scripts/build-box64.sh ../upstream/box64 ../dist/box64
+          sudo ./scripts/package-box64-rootfs.sh ../dist/rootfs ../dist/box64 ../dist/mobox-box64-glibc-arm64.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: component-box64-glibc-arm64
+          path: dist/mobox-box64-glibc-arm64.tar.zst
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  wine:
+    name: Build Wine 11 WoW64 x86_64 rootfs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: project
+      - uses: actions/checkout@v4
+        with:
+          repository: wine-mirror/wine
+          ref: db11d0fe6a169c457e23d007e20404643d067aa8
+          path: upstream/wine
+      - name: Install Wine build dependencies
+        run: |
+          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get update
+          sudo apt-get build-dep -y wine
+          sudo apt-get install -y debootstrap zstd gcc-mingw-w64-i686 gcc-mingw-w64-x86-64 g++-mingw-w64-i686 g++-mingw-w64-x86-64
+      - name: Build and package Wine 11
+        run: |
+          cd project
+          sudo env BUILD_JOBS=2 ./scripts/build-wine11-wow64.sh ../upstream/wine ../dist/wine-rootfs ../dist/mobox-wine11-wow64-x86_64.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: component-wine11-wow64-x86_64
+          path: dist/mobox-wine11-wow64-x86_64.tar.zst
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  assemble:
+    name: Assemble and validate composite runtime
+    needs: [proot, box64, wine]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: project
+      - name: Install archive tools
+        run: sudo apt-get update && sudo apt-get install -y zstd binutils
+      - uses: actions/download-artifact@v4
+        with:
+          name: component-proot-arm64
+          path: dist/components/proot
+      - uses: actions/download-artifact@v4
+        with:
+          name: component-box64-glibc-arm64
+          path: dist/components/box64
+      - uses: actions/download-artifact@v4
+        with:
+          name: component-wine11-wow64-x86_64
+          path: dist/components/wine
+      - name: Assemble composite runtime package
+        run: |
+          bash project/scripts/assemble-runtime-bundle.sh \
+            dist/components/proot/mobox-proot-android-arm64.tar.zst \
+            dist/components/box64/mobox-box64-glibc-arm64.tar.zst \
+            dist/components/wine/mobox-wine11-wow64-x86_64.tar.zst \
+            dist/mobox-native-full-arm64-wine11.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobox-native-full-arm64-wine11
+          path: |
+            dist/mobox-native-full-arm64-wine11.tar.zst
+            dist/mobox-native-full-arm64-wine11.tar.zst.sha256
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
