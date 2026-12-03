@@ -3,6 +3,7 @@ set -euo pipefail
 
 NDK="${ANDROID_NDK_HOME:-${1:-}}"
 OUTPUT="${2:-dist/proot-aarch64}"
+PACKAGE_ARCHIVE="${3:-dist/mobox-proot-android-arm64.tar.zst}"
 PROOT_SOURCE="${PROOT_SOURCE:-upstream/proot}"
 TALLOC_VERSION="2.5.0"
 TALLOC_SHA256="912afa237510ae542a7733998eb18a12bcda35ab6729c8e2ddb43e8d0ebab007"
@@ -12,14 +13,14 @@ if [[ -z "$NDK" || ! -d "$NDK/toolchains/llvm" ]]; then
   echo "Set ANDROID_NDK_HOME to an installed Android NDK." >&2
   exit 2
 fi
-for tool in curl tar sha256sum readelf; do command -v "$tool" >/dev/null; done
+for tool in curl tar zstd sha256sum readelf; do command -v "$tool" >/dev/null; done
 HOST_TAG="linux-x86_64"
 TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/$HOST_TAG"
 [[ -x "$TOOLCHAIN/bin/aarch64-linux-android26-clang" ]] || { echo "NDK ARM64 compiler missing." >&2; exit 2; }
 CC="$TOOLCHAIN/bin/aarch64-linux-android26-clang"
 PREFIX="$(pwd)/build/proot-prefix"
 WORK="$(pwd)/build/proot"
-mkdir -p "$PREFIX/lib" "$PREFIX/include" "$WORK" "$OUTPUT"
+mkdir -p "$PREFIX/lib" "$PREFIX/include" "$WORK" "$OUTPUT" "$(dirname "$PACKAGE_ARCHIVE")"
 
 # Build the pinned Samba talloc dependency as a static Android library.
 TALLOC_ARCHIVE="$WORK/talloc-$TALLOC_VERSION.tar.gz"
@@ -130,3 +131,9 @@ if readelf -d "$OUTPUT/bin/proot" | grep -q 'libtalloc'; then
   echo "talloc must be statically linked into PRoot." >&2
   exit 4
 fi
+
+# Publish a directly consumable, checksummed runtime component archive.
+tar --zstd --numeric-owner --owner=0 --group=0 -cf "$PACKAGE_ARCHIVE" -C "$OUTPUT" .
+sha256sum "$PACKAGE_ARCHIVE" | tee "$PACKAGE_ARCHIVE.sha256"
+printf 'Package: %s\n' "$PACKAGE_ARCHIVE"
+printf 'Size: %s bytes\n' "$(stat -c '%s' "$PACKAGE_ARCHIVE")"

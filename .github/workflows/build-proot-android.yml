@@ -35,16 +35,21 @@ jobs:
           cmdline-tools-version: 15859902
           accept-android-sdk-licenses: 'true'
           packages: 'ndk;27.2.12479018'
+      - name: Install archive tools
+        run: sudo apt-get update && sudo apt-get install -y zstd
       - name: Build static-dependency PRoot for Android ARM64
         run: |
           cd project
           ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018" \
             PROOT_SOURCE="../upstream/proot" \
-            BUILD_JOBS=2 ./scripts/build-proot-android.sh "$ANDROID_HOME/ndk/27.2.12479018" ../dist/proot-aarch64
+            BUILD_JOBS=2 ./scripts/build-proot-android.sh "$ANDROID_HOME/ndk/27.2.12479018" ../dist/proot-aarch64 ../dist/mobox-proot-android-arm64.tar.zst
       - name: Upload PRoot component
         uses: actions/upload-artifact@v4
         with:
           name: mobox-proot-android-arm64
-          path: dist/proot-aarch64
+          path: |
+            dist/mobox-proot-android-arm64.tar.zst
+            dist/mobox-proot-android-arm64.tar.zst.sha256
+            dist/proot-aarch64
           if-no-files-found: error
           retention-days: 30
