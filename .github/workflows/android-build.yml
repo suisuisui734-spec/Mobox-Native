@@ -26,7 +26,7 @@ jobs:
           cmdline-tools-version: 15859902
           accept-android-sdk-licenses: 'true'
           log-accepted-android-sdk-licenses: 'false'
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 cmake;3.22.1 ndk;27.2.12479018'
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -38,7 +38,7 @@ jobs:
           sdkmanager --list_installed
       - name: Run unit tests
         run: gradle --no-daemon :app:testDebugUnitTest
-      - name: Build debug APK
+      - name: Build debug APK and JNI library
         run: gradle --no-daemon :app:assembleDebug
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

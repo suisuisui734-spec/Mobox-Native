@@ -19,25 +19,20 @@ public class ElfBinaryInspectorTest {
         }
         return file;
     }
-
     @Test public void acceptsAarch64Box64Elf() throws Exception {
         assertTrue(ElfBinaryInspector.isAarch64Executable(fakeElf(2,1,183)));
     }
-
     @Test public void acceptsX8664OrAarch64WineElf() throws Exception {
         assertTrue(ElfBinaryInspector.isWineExecutable(fakeElf(2,1,62)));
         assertTrue(ElfBinaryInspector.isWineExecutable(fakeElf(2,1,183)));
     }
-
     @Test public void rejectsWrongMachineForBox64() throws Exception {
         assertFalse(ElfBinaryInspector.isAarch64Executable(fakeElf(2,1,62)));
     }
-
     @Test public void rejects32BitOrBigEndianElf() throws Exception {
         assertFalse(ElfBinaryInspector.isWineExecutable(fakeElf(1,1,183)));
         assertFalse(ElfBinaryInspector.isWineExecutable(fakeElf(2,2,183)));
     }
-
     @Test public void rejectsNonElfAndShortFiles() throws Exception {
         File file=File.createTempFile("mobox-not-elf-", ".bin");
         file.deleteOnExit();
