@@ -18,9 +18,9 @@ public final class RuntimeArchiveExtractor {
     public static File extractZip(File archive, File destination) throws IOException {
         if (archive==null || !archive.isFile()) throw new IOException("Verified archive is missing");
         return extractInto(destination, root -> {
-            try (ZipInputStream in=new ZipInputStream(new FileInputStream(archive))) {
+            try (java.util.zip.ZipInputStream in=new java.util.zip.ZipInputStream(new FileInputStream(archive))) {
                 Set<String> names=new HashSet<>(); int count=0; long total=0;
-                byte[] buffer=new byte[65536]; ZipEntry entry;
+                byte[] buffer=new byte[65536]; java.util.zip.ZipEntry entry;
                 while ((entry=in.getNextEntry())!=null) {
                     if (++count>MAX_ENTRIES) throw new IOException("Too many archive entries");
                     String name=entry.getName(); validateName(name);
@@ -153,12 +153,5 @@ public final class RuntimeArchiveExtractor {
                 for (Path child:children) deleteTree(child,parent);
             }
         Files.deleteIfExists(target);
-    }
-
-    private static class ZipInputStream extends java.util.zip.ZipInputStream {
-        ZipInputStream(InputStream in) { super(in); }
-    }
-    private static class ZipEntry extends java.util.zip.ZipEntry {
-        ZipEntry(String name) { super(name); }
     }
 }
