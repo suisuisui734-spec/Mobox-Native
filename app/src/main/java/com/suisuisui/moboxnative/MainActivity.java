@@ -103,11 +103,11 @@ public final class MainActivity extends Activity {
     }
     private void refreshEngineStatus(){
         worker.execute(()->{
-            EngineStatus.Report report=EngineStatus.inspect(this);
+            EngineStatus.Report report=EngineStatus.inspect(this);\n            GraphicsCompatibility.Report graphics=GraphicsCompatibility.inspect(this);
             runOnUiThread(()->{
                 if(isFinishing() || engineStatusText==null)return;
                 engineStatusText.setText((report.ready()?"ENGINE READY":"ENGINE NOT READY")
-                    +"\\n"+report.detail);
+                    +"\\n"+report.detail+"\\nGraphics: "+graphics.detail);
             });
         });
     }
@@ -122,7 +122,7 @@ public final class MainActivity extends Activity {
                     .setPositiveButton("OK",null).show();return;}
                 String[] names=new String[entries.size()];
                 for(int i=0;i<entries.size();i++){RuntimeCatalog.PackageEntry e=entries.get(i);
-                    names[i]=e.displayName+" • "+e.version+" • "+(e.sizeBytes/(1024*1024))+" MB"+(RuntimeManager.isInstalled(this,e)?" ✓ Installed":"");}
+                    names[i]=e.displayName+" • "+e.version+" • "+(e.sizeBytes/(1024*1024))+" MB"+(RuntimeInstaller.isInstalled(this,e)?" ✓ Installed":"");}
                 new AlertDialog.Builder(this).setTitle("Available ARM64 runtimes").setItems(names,(dialog,which)->install(entries.get(which))).setNegativeButton("Close",null).show();
             });
         }catch(Exception ex){runOnUiThread(()->{if(!isFinishing()){loading.dismiss();Toast.makeText(this,"Catalog error: "+ex.getMessage(),Toast.LENGTH_LONG).show();}});}});
@@ -132,7 +132,7 @@ public final class MainActivity extends Activity {
             .setMessage("Download "+entry.version+" ("+(entry.sizeBytes/(1024*1024))+" MB) and verify SHA-256?")
             .setNegativeButton("Cancel",null).setPositiveButton("Download",(d,w)->{
                 Toast.makeText(this,"Downloading and verifying…",Toast.LENGTH_SHORT).show();
-                worker.execute(()->{try{File f=RuntimeManager.downloadAndVerify(this,entry);File extracted=RuntimeManager.extractVerified(this,entry);
+                worker.execute(()->{try{File extracted=RuntimeInstaller.install(this,entry);
                     runOnUiThread(()->Toast.makeText(this,"Verified and extracted: "+extracted.getAbsolutePath(),Toast.LENGTH_LONG).show());}
                     catch(Exception ex){runOnUiThread(()->Toast.makeText(this,"Install failed: "+ex.getMessage(),Toast.LENGTH_LONG).show());}});
             }).show();
