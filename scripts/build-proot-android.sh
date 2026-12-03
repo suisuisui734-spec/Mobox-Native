@@ -21,6 +21,9 @@ CC="$TOOLCHAIN/bin/aarch64-linux-android26-clang"
 PREFIX="$(pwd)/build/proot-prefix"
 WORK="$(pwd)/build/proot"
 mkdir -p "$PREFIX/lib" "$PREFIX/include" "$WORK" "$OUTPUT" "$(dirname "$PACKAGE_ARCHIVE")"
+# PRoot is built from a nested source directory; normalize the install prefix
+# so make install writes into the intended dist directory, not upstream/proot/dist.
+OUTPUT="$(realpath -m "$OUTPUT")"
 
 # Build the pinned Samba talloc dependency as a static Android library.
 TALLOC_ARCHIVE="$WORK/talloc-$TALLOC_VERSION.tar.gz"
