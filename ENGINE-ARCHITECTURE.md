@@ -27,9 +27,9 @@ This separation is important: PRoot is the rootless Linux userspace launcher, Bo
 
 ## Runtime package boundaries
 
-The app shell and runtime payload are versioned independently. A future runtime package must identify its unique ID and semantic version, target ABI and userspace ABI, archive format and size limits, upstream revisions, component versions, licenses, HTTPS URL, SHA-256 digest, and companion-package constraints.
+The app shell and runtime payload are versioned independently. A future combined runtime must identify its unique ID and semantic version, target ABI and userspace ABI, archive format and size limits, upstream revisions, component versions, licenses, HTTPS URL, SHA-256 digest, and companion-package constraints.
 
-The catalog must remain empty until a complete package has been independently verified. Installation must stage, validate, and atomically promote the payload; a successful download alone must not mark a runtime usable.
+The catalog must remain empty until the complete combined runtime has been independently verified. Installation must stage, validate, and atomically promote the payload; a successful download alone must not mark a runtime usable.
 
 ## Build and validation gates
 
@@ -37,7 +37,7 @@ The catalog must remain empty until a complete package has been independently ve
 
 - Box64: `ptitSeb/box64@76a690cf67ccdfd45900751873d972954001b12c`; built on native AArch64 Linux/glibc with ARM DynaRec enabled.
 - PRoot: `termux/proot@c0b2d098469a64a88c0a7e240b1a1dc252988cdb`; built for Android Bionic ARM64 using Android NDK 27.2.12479018 and static talloc 2.5.0.
-- Wine 11.0 baseline source pin: `wine-mirror/wine@db11d0fe6a169c457e23d007e20404643d067aa8`; source pin only, not a built runtime.
+- Wine 11.0: `wine-mirror/wine@db11d0fe6a169c457e23d007e20404643d067aa8`; build target is x86_64 Linux/glibc with i386 + x86_64 WoW64 PE support.
 - Audit each component and every redistributed dependency's license.
 - Build Box64 for AArch64 Linux/glibc, not as an Android-Bionic executable.
 - Build the x86_64 Wine userspace and its required x86_64 libraries for execution through Box64.
@@ -60,7 +60,7 @@ The catalog must remain empty until a complete package has been independently ve
 
 ## Current implementation status
 
-The Android shell, online runtime catalog/download verification, archive extraction, container workspaces, ELF inspection, and JNI diagnostics bridge are implemented. The repository has reproducible build workflows for a pinned Box64 component and an Ubuntu Noble ARM64 glibc rootfs package. A separate Android NDK workflow is being added for the rootless PRoot launcher. These components are not yet wired together in the app, Wine x86_64 is not built, real prefix initialization is not implemented, and Windows process launching remains disabled. Physical-device validation is required before calling the engine functional.
+The Android shell, online runtime catalog/download verification, archive extraction, container workspaces, ELF inspection, and JNI diagnostics bridge are implemented. Reproducible build workflows exist for pinned Box64, an Ubuntu Noble ARM64 glibc rootfs, Android PRoot, and Wine 11 WoW64. The component packages are not yet combined or wired into the app, Wine prefix initialization and Android process supervision are not implemented, and Windows process launching remains disabled. Physical-device validation is required before calling the engine functional.
 
 ## Upstream references
 

@@ -1,0 +1,51 @@
+name: Build Wine 11 WoW64 x86_64 userspace
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/build-wine11-wow64.sh'
+      - '.github/workflows/build-wine11-wow64.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/build-wine11-wow64.sh'
+      - '.github/workflows/build-wine11-wow64.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: project
+      - uses: actions/checkout@v4
+        with:
+          repository: wine-mirror/wine
+          ref: db11d0fe6a169c457e23d007e20404643d067aa8
+          path: upstream/wine
+      - name: Install Wine build dependencies
+        run: |
+          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get update
+          sudo apt-get build-dep -y wine
+          sudo apt-get install -y debootstrap zstd gcc-mingw-w64-i686 gcc-mingw-w64-x86-64 g++-mingw-w64-i686 g++-mingw-w64-x86-64
+      - name: Build and package Wine 11 WoW64
+        run: |
+          cd project
+          BUILD_JOBS=2 ./scripts/build-wine11-wow64.sh ../upstream/wine ../dist/wine-rootfs ../dist/mobox-wine11-wow64-x86_64.tar.zst
+      - name: Upload Wine 11 userspace component
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobox-wine11-wow64-x86_64
+          path: |
+            dist/mobox-wine11-wow64-x86_64.tar.zst
+            dist/mobox-wine11-wow64-x86_64.tar.zst.sha256
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
