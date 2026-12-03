@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PROOT_ARCHIVE="${1:?usage: assemble-runtime-bundle.sh proot.tar.zst box64-rootfs.tar.zst wine-rootfs.tar.zst output.tar.zst}"
+BOX64_ARCHIVE="${2:?missing Box64 ARM64 glibc rootfs archive}"
+WINE_ARCHIVE="${3:?missing Wine 11 x86_64 rootfs archive}"
+OUTPUT="${4:?missing output archive}"
+
+for f in "$PROOT_ARCHIVE" "$BOX64_ARCHIVE" "$WINE_ARCHIVE"; do
+  [[ -s "$f" ]] || { echo "Missing component archive: $f" >&2; exit 2; }
+done
+for tool in tar zstd sha256sum python3 readelf; do command -v "$tool" >/dev/null; done
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+mkdir -p "$WORK/bundle/bin" "$WORK/bundle/linux-rootfs" "$WORK/bundle/wine-rootfs" "$(dirname "$OUTPUT")"
+
+tar --zstd -xf "$PROOT_ARCHIVE" -C "$WORK/proot"
+tar --zstd -xf "$BOX64_ARCHIVE" -C "$WORK/bundle/linux-rootfs"
+tar --zstd -xf "$WINE_ARCHIVE" -C "$WORK/bundle/wine-rootfs"
+
+PROOT_BIN="$WORK/proot/bin/proot"
+BOX64_BIN="$WORK/bundle/linux-rootfs/usr/local/bin/box64"
+WINE_BIN="$WORK/bundle/wine-rootfs/usr/bin/wine"
+[[ -x "$PROOT_BIN" ]] || { echo "PRoot executable missing from component archive" >&2; exit 3; }
+[[ -x "$BOX64_BIN" ]] || { echo "Box64 executable missing from ARM64 rootfs" >&2; exit 3; }
+[[ -x "$WINE_BIN" ]] || { echo "Wine executable missing from x86_64 rootfs" >&2; exit 3; }
+readelf -h "$PROOT_BIN" | grep -Eq 'Machine:.*AArch64'
+readelf -h "$BOX64_BIN" | grep -Eq 'Machine:.*AArch64'
+readelf -h "$WINE_BIN" | grep -Eq 'Machine:.*Advanced Micro Devices X86-64|Machine:.*x86-64'
+
+install -m 0755 "$PROOT_BIN" "$WORK/bundle/bin/proot"
+install -m 0644 "$WORK/proot/BUILD-INFO.txt" "$WORK/bundle/PROOT-BUILD-INFO.txt"
+install -m 0644 "$WORK/bundle/linux-rootfs/usr/share/doc/mobox-native/BUILD-INFO.txt" "$WORK/bundle/BOX64-BUILD-INFO.txt"
+install -m 0644 "$WORK/bundle/wine-rootfs/usr/share/doc/mobox-native/BUILD-INFO.txt" "$WORK/bundle/WINE-BUILD-INFO.txt"
+
+# Android's safe extractor rejects absolute symlink targets. Convert only links
+# whose absolute targets resolve within their own guest root into equivalent
+# relative links; reject links that would escape a guest root.
+python3 - "$WORK/bundle/linux-rootfs" "$WORK/bundle/wine-rootfs" <<'PY'
+import os, pathlib, sys
+for root_arg in sys.argv[1:]:
+    root = pathlib.Path(root_arg).resolve()
+    for current, dirs, files in os.walk(root, followlinks=False):
+        for name in dirs + files:
+            p = pathlib.Path(current) / name
+            if not p.is_symlink():
+                continue
+            target = os.readlink(p)
+            if target.startswith("/"):
+                resolved = (root / target.lstrip("/")).resolve(strict=False)
+                if not (resolved == root or root in resolved.parents):
+                    raise SystemExit(f"absolute symlink escapes root: {p} -> {target}")
+                relative = os.path.relpath(resolved, p.parent)
+                p.unlink()
+                p.symlink_to(relative)
+            else:
+                resolved = (p.parent / target).resolve(strict=False)
+                if not (resolved == root or root in resolved.parents):
+                    raise SystemExit(f"relative symlink escapes root: {p} -> {target}")
+PY
+
+cat > "$WORK/bundle/manifest.json" <<'EOF'
+{
+  "schema_version": 1,
+  "runtime_id": "mobox-native-full",
+  "runtime_version": "0.1.0",
+  "target_abi": "arm64-v8a",
+  "host_userspace": "Ubuntu Noble ARM64 glibc",
+  "translation": "Box64 ARM64 DynaRec",
+  "windows_compatibility": "Wine 11.0 WoW64 x86_64",
+  "layout": {
+    "proot": "bin/proot",
+    "linux_rootfs": "linux-rootfs",
+    "wine_rootfs": "wine-rootfs"
+  },
+  "status": "component-bundle; physical Android execution and Wine smoke test required"
+}
+EOF
+
+# Preserve executable bits and symbolic links, and make ownership deterministic.
+tar --zstd --numeric-owner --owner=0 --group=0 -cf "$OUTPUT" -C "$WORK/bundle" .
+sha256sum "$OUTPUT" | tee "$OUTPUT.sha256"
+printf 'Bundle: %s\nSize: %s bytes\n' "$OUTPUT" "$(stat -c '%s' "$OUTPUT")"
