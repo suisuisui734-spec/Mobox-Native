@@ -20,7 +20,7 @@ SOURCE_DIR="$(realpath "$SOURCE_DIR")"
 ROOTFS="$(realpath -m "$ROOTFS")"
 OUTPUT="$(realpath -m "$OUTPUT")"
 if [[ ! -x "$ROOTFS/bin/sh" ]]; then
-  debootstrap --arch=amd64 --variant=minbase noble "$ROOTFS" http://archive.ubuntu.com/ubuntu
+  debootstrap --arch=amd64 --variant=minbase --components=main,universe noble "$ROOTFS" http://archive.ubuntu.com/ubuntu
 fi
 
 # Install the distro's Wine runtime dependency closure into the guest rootfs.
