@@ -34,7 +34,7 @@ public class RuntimeArchiveExtractorTest {
             RuntimeArchiveExtractor.extractZip(archive,new File(temp,"root"));
             fail("Traversal must be rejected");
         } catch (java.io.IOException expected) {
-            assertFalse(new File(temp.getParentFile(),"escape").exists());
+            assertFalse(new File(temp,"escape").exists());
         }
     }
 }
