@@ -48,7 +48,7 @@ The runtime catalog must remain empty until these values are independently verif
 
 - Box64 source pin for the first ARM64 build: `ptitSeb/box64@76a690cf67ccdfd45900751873d972954001b12c` (official upstream `main` snapshot observed 2026-12-03). Its upstream repository declares the MIT license; the build artifact carries the upstream LICENSE file.
 - The separate `Build pinned Box64 ARM64 runtime component` workflow builds this source on native AArch64 Linux/glibc with ARM DynaRec enabled and validates the resulting ELF architecture.
-- Pin the selected Wine 11 source revision separately before beginning Wine compilation.
+- Wine 11.0 baseline source pin: `wine-mirror/wine@db11d0fe6a169c457e23d007e20404643d067aa8` (annotated upstream tag `wine-11.0`). This is a source pin only; it is not a built Android runtime. Audit per-file licensing and build dependencies before redistribution.
 - Audit each component and every redistributed dependency's license.
 - Build Box64 for AArch64 Linux/glibc, not as an Android-Bionic executable.
 - Build the x86_64 Wine userspace and its required x86_64 libraries for execution through Box64.
