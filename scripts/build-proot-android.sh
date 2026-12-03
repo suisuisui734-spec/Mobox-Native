@@ -99,6 +99,9 @@ PY
   cd "$PROOT_SOURCE/src"
   export CC AR="$TOOLCHAIN/bin/llvm-ar" RANLIB="$TOOLCHAIN/bin/llvm-ranlib"
   export STRIP="$TOOLCHAIN/bin/llvm-strip"
+  export OBJCOPY="$TOOLCHAIN/bin/llvm-objcopy"
+  export OBJDUMP="$TOOLCHAIN/bin/llvm-objdump"
+  [[ -x "$OBJCOPY" && -x "$OBJDUMP" ]] || { echo "NDK LLVM objcopy/objdump tools missing." >&2; exit 2; }
   export CPPFLAGS="-I$PREFIX/include -DARG_MAX=131072 -DVERSION=\\"5.1.107.104\\""
   export CFLAGS="-O2 -fPIC"
   export LDFLAGS="-L$PREFIX/lib"
@@ -115,6 +118,7 @@ printf '%s\n' "$PROOT_COMMIT" > "$OUTPUT/UPSTREAM-COMMIT.txt"
   echo "talloc version: $TALLOC_VERSION"
   echo "talloc SHA-256: $TALLOC_SHA256"
   echo "PRoot is a rootless ptrace-based Linux userspace launcher."
+  echo "NDK binutils: use matching LLVM objcopy/objdump from the Android NDK toolchain."
   echo "Local NDK compatibility patches: rename private loader basename helper; include string.h in ashmem source."
   echo "Android device execution and SELinux/ptrace behavior still require physical-device validation."
   readelf -h "$OUTPUT/bin/proot" | grep -E 'Class:|Data:|Machine:'
