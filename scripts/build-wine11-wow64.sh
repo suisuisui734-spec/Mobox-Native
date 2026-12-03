@@ -37,7 +37,7 @@ test -e "$ROOTFS/lib/x86_64-linux-gnu/libunwind.so.8" -o -e "$ROOTFS/usr/lib/x86
 # Wine's install helper may execute the freshly built Unix loader.
 # Resolve and preload the host libunwind explicitly so the loader does not
 # depend on an ambient ld.so search path under sudo/CI.
-UNWIND_LIB="$(ldconfig -p | awk '/libunwind\\.so\\.8 .*x86-64/ { print $NF; exit }')"
+UNWIND_LIB="$(ldconfig -p | awk '$1 == "libunwind.so.8" && $NF ~ /x86-64/ { print $NF; exit }')"
 if [[ -z "$UNWIND_LIB" || ! -r "$UNWIND_LIB" ]]; then
   echo "Host libunwind.so.8 is not visible to the Wine build process" >&2
   ldconfig -p | grep -i unwind >&2 || true
