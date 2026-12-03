@@ -20,6 +20,7 @@ import java.util.concurrent.Executors;
 public final class MainActivity extends Activity {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private LinearLayout content;
+    private TextView engineStatusText;
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
     private TextView text(String s,float size,boolean bold){
         TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(0xFFEAF0FF);
@@ -49,10 +50,15 @@ public final class MainActivity extends Activity {
         section(content,"Runtime Manager","Browse the online ARM64 runtime catalog and verify downloads in private app storage.");
         content.addView(button("OPEN RUNTIME MANAGER",this::openRuntimeManager));
         section(content,"Graphics & Input","Mali/Vulkan backend, DXVK/VKD3D, touch controls, keyboard and mouse integration remain engine work.");
+        section(content,"Engine readiness","Live diagnostics for the native bridge, Box64, Wine and process launcher. The app will not claim game support until every gate passes.");
+        engineStatusText=text("Checking engine components…",12,false);
+        content.addView(engineStatusText);
+        content.addView(button("REFRESH ENGINE STATUS",this::refreshEngineStatus));
         TextView status=text("DEVELOPMENT BUILD  •  WINE/BOX64 ENGINE NOT INTEGRATED",11,true); status.setGravity(Gravity.CENTER); status.setAlpha(.7f);
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2); bp.topMargin=dp(16); content.addView(status,bp);
         ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.addView(content); setContentView(scroll);
         refreshContainers();
+        refreshEngineStatus();
     }
     private void createContainer(){
         EditText input=new EditText(this); input.setSingleLine(true); input.setHint("Container name");
@@ -94,6 +100,16 @@ public final class MainActivity extends Activity {
                     try{ContainerManager.delete(this,cfg.id);runOnUiThread(()->{Toast.makeText(this,"Container deleted",Toast.LENGTH_SHORT).show();refreshContainers();});}
                     catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Delete failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}
                 })).show()).setPositiveButton("Close",null).show();
+    }
+    private void refreshEngineStatus(){
+        worker.execute(()->{
+            EngineStatus.Report report=EngineStatus.inspect(this);
+            runOnUiThread(()->{
+                if(isFinishing() || engineStatusText==null)return;
+                engineStatusText.setText((report.ready()?"ENGINE READY":"ENGINE NOT READY")
+                    +"\\n"+report.detail);
+            });
+        });
     }
     private void openRuntimeManager(){
         AlertDialog loading=new AlertDialog.Builder(this).setTitle("Runtime Manager").setMessage("Loading online catalog…").setNegativeButton("Close",null).create();
