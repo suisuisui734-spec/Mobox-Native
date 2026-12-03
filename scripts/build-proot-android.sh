@@ -82,6 +82,7 @@ ACTUAL_COMMIT="$(git -C "$PROOT_SOURCE" rev-parse HEAD)"
   make install PREFIX="$OUTPUT" PROOT_UNBUNDLE_LOADER="$OUTPUT/libexec/proot"
 )
 install -m 0644 "$PROOT_SOURCE/COPYING" "$OUTPUT/COPYING"
+if [[ -f "$WORK/talloc-src/COPYING" ]]; then install -m 0644 "$WORK/talloc-src/COPYING" "$OUTPUT/TALLOC-COPYING"; fi
 printf '%s\n' "$PROOT_COMMIT" > "$OUTPUT/UPSTREAM-COMMIT.txt"
 {
   echo "Target: Android arm64-v8a / Bionic"
