@@ -32,7 +32,7 @@ public final class EngineStatus {
             if(versions==null) continue;
             for(File version:versions) {
                 File root=new File(version,"root");
-                box64 |= hasAarch64(root,"usr/bin/box64") || hasAarch64(root,"bin/box64");
+                box64 |= hasAarch64(root,"usr/bin/box64") || hasAarch64(root,"usr/local/bin/box64") || hasAarch64(root,"bin/box64");
                 wine |= hasWine(root,"usr/bin/wine") || hasWine(root,"usr/bin/wine64")
                         || hasWine(root,"bin/wine");
             }

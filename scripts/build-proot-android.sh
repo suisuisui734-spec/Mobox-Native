@@ -78,8 +78,8 @@ ACTUAL_COMMIT="$(git -C "$PROOT_SOURCE" rev-parse HEAD)"
   export CPPFLAGS="-I$PREFIX/include -DARG_MAX=131072 -DVERSION=\\"5.1.107.104\\""
   export CFLAGS="-O2 -fPIC"
   export LDFLAGS="-L$PREFIX/lib"
-  make -j"${BUILD_JOBS:-2}" PROOT_UNBUNDLE_LOADER="$OUTPUT/libexec/proot"
-  make install PREFIX="$OUTPUT" PROOT_UNBUNDLE_LOADER="$OUTPUT/libexec/proot"
+  make -j"${BUILD_JOBS:-2}"
+  make install PREFIX="$OUTPUT"
 )
 install -m 0644 "$PROOT_SOURCE/COPYING" "$OUTPUT/COPYING"
 if [[ -f "$WORK/talloc-src/COPYING" ]]; then install -m 0644 "$WORK/talloc-src/COPYING" "$OUTPUT/TALLOC-COPYING"; fi
