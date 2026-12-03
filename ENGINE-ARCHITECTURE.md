@@ -46,7 +46,9 @@ The runtime catalog must remain empty until these values are independently verif
 
 ### Gate A — source and toolchain
 
-- Pin official Box64 source and the selected Wine 11 source revision.
+- Box64 source pin for the first ARM64 build: `ptitSeb/box64@76a690cf67ccdfd45900751873d972954001b12c` (official upstream `main` snapshot observed 2026-12-03). Its upstream repository declares the MIT license; the build artifact carries the upstream LICENSE file.
+- The separate `Build pinned Box64 ARM64 runtime component` workflow builds this source on native AArch64 Linux/glibc with ARM DynaRec enabled and validates the resulting ELF architecture.
+- Pin the selected Wine 11 source revision separately before beginning Wine compilation.
 - Audit each component and every redistributed dependency's license.
 - Build Box64 for AArch64 Linux/glibc, not as an Android-Bionic executable.
 - Build the x86_64 Wine userspace and its required x86_64 libraries for execution through Box64.
@@ -68,7 +70,7 @@ The runtime catalog must remain empty until these values are independently verif
 
 ## Current implementation status
 
-The current APK has a native Android shell, runtime catalog/download verification, archive extraction, container workspaces, ELF inspection, and a JNI diagnostics bridge. It does **not** yet include the glibc root filesystem, Box64, Wine, graphics translation, real prefix initialization, or Windows process launching. The engine readiness gate therefore remains closed.
+The current APK has a native Android shell, runtime catalog/download verification, archive extraction, container workspaces, ELF inspection, and a JNI diagnostics bridge. The repository now contains a reproducible source-build workflow for a pinned Box64 ARM64/glibc component. A successful component build is not yet an installable runtime: it still needs a compatible glibc root filesystem, dependency closure, Wine x86_64 userspace, runtime packaging, JNI process supervision, and physical-device validation. Wine, graphics translation, real prefix initialization, and Windows process launching are not integrated. The engine readiness gate therefore remains closed.
 
 ## Upstream references
 
