@@ -1,0 +1,54 @@
+name: Build Box64 glibc ARM64 userspace package
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/build-box64.sh'
+      - 'scripts/package-box64-rootfs.sh'
+      - '.github/workflows/build-box64-rootfs.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/build-box64.sh'
+      - 'scripts/package-box64-rootfs.sh'
+      - '.github/workflows/build-box64-rootfs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: project
+      - name: Install build and rootfs tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake git binutils debootstrap zstd ubuntu-keyring
+      - name: Fetch pinned official Box64 source
+        run: |
+          git clone https://github.com/ptitSeb/box64.git upstream/box64
+          git -C upstream/box64 checkout 76a690cf67ccdfd45900751873d972954001b12c
+      - name: Build Box64 ARM64
+        run: |
+          cd project
+          BUILD_JOBS=2 ./scripts/build-box64.sh ../upstream/box64 ../dist/box64
+      - name: Bootstrap glibc userspace and package
+        run: |
+          cd project
+          sudo ./scripts/package-box64-rootfs.sh ../dist/rootfs ../dist/box64 ../dist/mobox-box64-glibc-arm64.tar.zst
+      - name: Upload standalone runtime component
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobox-box64-glibc-arm64
+          path: |
+            dist/mobox-box64-glibc-arm64.tar.zst
+            dist/mobox-box64-glibc-arm64.tar.zst.sha256
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0

@@ -1,6 +1,6 @@
 # Online Runtime Manager
 
-The Android app reads `runtime-catalog.json` from this repository's raw HTTPS endpoint. Each catalog item must include:
+The Android app reads the versioned JSON catalog from this repository's raw HTTPS endpoint. Each catalog item must include:
 
 - `id`: stable package identifier (letters, digits, dot, underscore, hyphen)
 - `version`: package version using the same safe identifier rules
@@ -15,4 +15,12 @@ The downloader stores the package under the app-private directory `files/runtime
 
 Extraction re-hashes the stored archive and uses a staging directory promoted only after successful completion. ZIP rejects unsafe paths, duplicate entries and excessive expansion. TAR.ZST uses Apache Commons Compress with the Android Zstandard JNI AAR; it rejects unsafe paths, hard links and special device/FIFO entries, allows only relative symlinks contained within the runtime root, preserves executable bits and enforces entry/expansion limits.
 
-**Important limitations:** the catalog remains empty until a real package and its digest are published. TAR.ZST extraction does not make a Linux userspace runnable: this app still does not execute extracted binaries, install Wine/Box64, create Wine prefixes, or launch Windows games. Hard links, device nodes and FIFOs are deliberately rejected.
+## Reproducible component packaging
+
+The workflow `.github/workflows/build-box64-rootfs.yml` builds pinned Box64 for native AArch64 Linux/glibc, bootstraps an Ubuntu Noble ARM64 glibc userspace, installs and resolves Box64's shared-library dependencies inside that userspace, runs Box64's version and dynamic-linker smoke checks, and emits a `.tar.zst` component package with a SHA-256 sidecar and upstream license notice.
+
+This package is a **Linux userspace + Box64 component only**. It does not contain Wine, DXVK/VKD3D, Android process supervision, or a usable Windows-game launcher. The Box32 option is compiled in but remains experimental. Do not publish this component in the production catalog as a complete Windows runtime.
+
+## Current limitations
+
+The catalog remains empty until a complete runtime package and its immutable public download URL, exact size, digest, source revisions, and redistribution licenses are verified. TAR.ZST extraction does not make a Linux userspace runnable: this app still does not execute extracted binaries, initialize Wine prefixes, or launch Windows games. Hard links, device nodes and FIFOs are deliberately rejected.
