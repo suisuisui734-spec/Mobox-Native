@@ -13,7 +13,7 @@ for tool in tar zstd sha256sum python3 readelf; do command -v "$tool" >/dev/null
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-mkdir -p "$WORK/bundle/bin" "$WORK/bundle/linux-rootfs" "$WORK/bundle/wine-rootfs" "$(dirname "$OUTPUT")"
+mkdir -p "$WORK/proot" "$WORK/bundle/bin" "$WORK/bundle/linux-rootfs" "$WORK/bundle/wine-rootfs" "$(dirname "$OUTPUT")"
 
 tar --zstd -xf "$PROOT_ARCHIVE" -C "$WORK/proot"
 tar --zstd -xf "$BOX64_ARCHIVE" -C "$WORK/bundle/linux-rootfs"
@@ -21,13 +21,13 @@ tar --zstd -xf "$WINE_ARCHIVE" -C "$WORK/bundle/wine-rootfs"
 
 PROOT_BIN="$WORK/proot/bin/proot"
 BOX64_BIN="$WORK/bundle/linux-rootfs/usr/local/bin/box64"
-WINE_BIN="$WORK/bundle/wine-rootfs/usr/bin/wine"
+WINE_BIN="$WORK/bundle/wine-rootfs/usr/lib/wine/wine64"
 [[ -x "$PROOT_BIN" ]] || { echo "PRoot executable missing from component archive" >&2; exit 3; }
 [[ -x "$BOX64_BIN" ]] || { echo "Box64 executable missing from ARM64 rootfs" >&2; exit 3; }
 [[ -x "$WINE_BIN" ]] || { echo "Wine executable missing from x86_64 rootfs" >&2; exit 3; }
 readelf -h "$PROOT_BIN" | grep -Eq 'Machine:.*AArch64'
 readelf -h "$BOX64_BIN" | grep -Eq 'Machine:.*AArch64'
-readelf -h "$WINE_BIN" | grep -Eq 'Machine:.*Advanced Micro Devices X86-64|Machine:.*x86-64'
+readelf -h "$WINE_BIN" | grep -Eiq 'Machine:.*(Advanced Micro Devices X86-64|x86-64)'
 
 install -m 0755 "$PROOT_BIN" "$WORK/bundle/bin/proot"
 install -m 0644 "$WORK/proot/BUILD-INFO.txt" "$WORK/bundle/PROOT-BUILD-INFO.txt"
