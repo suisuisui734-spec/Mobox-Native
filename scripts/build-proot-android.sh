@@ -108,7 +108,7 @@ text = makefile.read_text()
 anchor = "extension/fix_symlink_size/fix_symlink_size.o"
 if text.count(anchor) != 1 or "compat/rep_memset_explicit.o" in text:
     raise SystemExit("Unexpected upstream PRoot object list; refusing compatibility patch")
-text = text.replace(anchor, anchor + " " + chr(92) + chr(10) + chr(9) + "compat/rep_memset_explicit.o")
+text = text.replace(anchor, anchor + chr(10) + "OBJECTS += compat/rep_memset_explicit.o")
 makefile.write_text(text)
 source.parent.mkdir(parents=True, exist_ok=True)
 source.write_text("""#include <stddef.h>
