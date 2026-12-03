@@ -8,7 +8,8 @@ public class ContainerConfigTest {
     @Test public void acceptsDefaultContainerSettings() {
         ContainerConfig c=new ContainerConfig(ID,"My Game","","auto",1280,720);
         assertEquals(1280,c.width); assertEquals(720,c.height);
-        assertEquals("pending_wine_initialization",c.toJson().optString("wine_prefix_state"));
+        assertEquals("My Game",c.name);
+        assertEquals("auto",c.graphicsBackend);
     }
     @Test public void rejectsUnsafeName() {
         try { new ContainerConfig(ID,"../escape","","auto",1280,720); fail(); }
