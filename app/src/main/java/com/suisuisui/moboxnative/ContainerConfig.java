@@ -1,0 +1,42 @@
+package com.suisuisui.moboxnative;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** User-editable container settings; runtime execution is not implemented yet. */
+public final class ContainerConfig {
+    public final String id, name, runtimeId, graphicsBackend;
+    public final int width, height;
+
+    public ContainerConfig(String id, String name, String runtimeId, String graphicsBackend,
+                           int width, int height) {
+        if (id == null || !id.matches("[a-f0-9-]{36}")) throw new IllegalArgumentException("Invalid container ID");
+        if (name == null || name.trim().isEmpty() || name.length() > 40
+                || !name.matches("[A-Za-z0-9 _.-]+")) throw new IllegalArgumentException("Invalid container name");
+        if (width < 640 || width > 3840 || height < 480 || height > 2160)
+            throw new IllegalArgumentException("Resolution outside supported limits");
+        if (!"auto".equals(graphicsBackend) && !"virgl".equals(graphicsBackend)
+                && !"turnip".equals(graphicsBackend) && !"system".equals(graphicsBackend))
+            throw new IllegalArgumentException("Unknown graphics backend");
+        this.id=id; this.name=name.trim();
+        this.runtimeId=runtimeId == null ? "" : runtimeId;
+        this.graphicsBackend=graphicsBackend == null ? "auto" : graphicsBackend;
+        this.width=width; this.height=height;
+    }
+
+    JSONObject toJson() throws JSONException {
+        JSONObject o=new JSONObject();
+        o.put("schema_version",1); o.put("id",id); o.put("name",name);
+        o.put("runtime_id",runtimeId); o.put("graphics_backend",graphicsBackend);
+        o.put("width",width); o.put("height",height);
+        o.put("wine_prefix_state","pending_wine_initialization");
+        return o;
+    }
+
+    static ContainerConfig fromJson(JSONObject o) throws JSONException {
+        if (o.getInt("schema_version") != 1) throw new JSONException("Unsupported container schema");
+        return new ContainerConfig(o.getString("id"),o.getString("name"),
+            o.optString("runtime_id",""),o.optString("graphics_backend","auto"),
+            o.optInt("width",1280),o.optInt("height",720));
+    }
+}
