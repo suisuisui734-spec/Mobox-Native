@@ -94,6 +94,11 @@ public final class MainActivity extends Activity {
             +"\nGraphics: "+cfg.graphicsBackend+"\nRuntime: "+(cfg.runtimeId.isEmpty()?"Not assigned":cfg.runtimeId)
             +"\nPrefix: private directory created; Wine initialization pending.\n\nWindows programs cannot run until Wine and Box64 are integrated.";
         new AlertDialog.Builder(this).setTitle(cfg.name).setMessage(details)
+            .setNegativeButton("Assign full runtime",(d,w)->worker.execute(()->{
+                try{ContainerManager.assignFullRuntime(this,cfg);
+                    runOnUiThread(()->{Toast.makeText(this,"Runtime assigned",Toast.LENGTH_SHORT).show();refreshContainers();});}
+                catch(Exception ex){runOnUiThread(()->Toast.makeText(this,"Runtime assignment unavailable: "+ex.getMessage(),Toast.LENGTH_LONG).show());}
+            }))
             .setNeutralButton("Delete",(d,w)->new AlertDialog.Builder(this).setTitle("Delete "+cfg.name+"?")
                 .setMessage("Container metadata and its private files will be permanently deleted.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Delete",(dd,ww)->worker.execute(()->{
@@ -103,7 +108,8 @@ public final class MainActivity extends Activity {
     }
     private void refreshEngineStatus(){
         worker.execute(()->{
-            EngineStatus.Report report=EngineStatus.inspect(this);\n            GraphicsCompatibility.Report graphics=GraphicsCompatibility.inspect(this);
+            EngineStatus.Report report=EngineStatus.inspect(this);
+            GraphicsCompatibility.Report graphics=GraphicsCompatibility.inspect(this);
             runOnUiThread(()->{
                 if(isFinishing() || engineStatusText==null)return;
                 engineStatusText.setText((report.ready()?"ENGINE READY":"ENGINE NOT READY")
