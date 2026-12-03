@@ -24,24 +24,15 @@ public final class EngineStatus {
                 && "arm64-v8a".equals(NativeEngine.targetAbi())
                 && !NativeEngine.buildId().isEmpty();
         boolean launcher=NativeEngine.windowsLaunchSupported();
-        boolean proot=false, box64=false, wine=false;
-        File runtimes=new File(context.getFilesDir(),"runtimes");
-        File[] packages=runtimes.listFiles(File::isDirectory);
-        if(packages!=null) for(File pkg:packages) {
-            File[] versions=pkg.listFiles(File::isDirectory);
-            if(versions==null) continue;
-            for(File version:versions) {
-                File root=new File(version,"root");
-                proot |= hasAarch64(root,"bin/proot") || hasAarch64(root,"usr/bin/proot");
-                box64 |= hasAarch64(root,"usr/bin/box64") || hasAarch64(root,"usr/local/bin/box64") || hasAarch64(root,"bin/box64");
-                wine |= hasWine(root,"usr/bin/wine") || hasWine(root,"usr/bin/wine64")
-                        || hasWine(root,"bin/wine");
-            }
-        }
+        RuntimeBundle bundle=RuntimeBundle.find(context);
+        boolean proot=bundle!=null && ElfBinaryInspector.isAarch64Executable(bundle.proot());
+        boolean box64=bundle!=null && ElfBinaryInspector.isAarch64Executable(bundle.box64());
+        boolean wine=bundle!=null && ElfBinaryInspector.isWineExecutable(bundle.wine64());
         String detail=(bridge?"JNI diagnostics bridge loaded ("+NativeEngine.buildId()+"); ":"JNI bridge unavailable; ")
-                +(proot?"valid Android ARM64 PRoot ELF found; ":"Android ARM64 PRoot ELF missing; ")
-                +(box64?"valid AArch64 Box64 ELF found; ":"valid AArch64 Box64 ELF missing; ")
-                +(wine?"valid 64-bit Wine ELF found; ":"valid 64-bit Wine ELF missing; ")
+                +(bundle==null?"complete composite runtime package missing; ":"composite runtime layout found; ")
+                +(proot?"Android ARM64 PRoot ELF valid; ":"Android ARM64 PRoot ELF missing/invalid; ")
+                +(box64?"glibc AArch64 Box64 ELF valid; ":"glibc AArch64 Box64 ELF missing/invalid; ")
+                +(wine?"Wine x86_64 ELF valid; ":"Wine x86_64 ELF missing/invalid; ")
                 +(launcher?"Windows launcher available.":"Windows launcher not implemented.");
         return new Report(bridge,proot,box64,wine,launcher,detail);
     }
