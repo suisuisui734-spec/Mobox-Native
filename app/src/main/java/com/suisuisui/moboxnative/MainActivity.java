@@ -1,6 +1,8 @@
 package com.suisuisui.moboxnative;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
 import android.app.AlertDialog;
 import android.os.Bundle;
 import android.graphics.Typeface;
@@ -13,6 +15,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -20,6 +24,7 @@ import java.util.concurrent.Executors;
 public final class MainActivity extends Activity {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private LinearLayout content;
+    private ContainerConfig pendingLaunchContainer;
     private TextView engineStatusText;
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
     private TextView text(String s,float size,boolean bold){
@@ -104,7 +109,36 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("Cancel",null).setPositiveButton("Delete",(dd,ww)->worker.execute(()->{
                     try{ContainerManager.delete(this,cfg.id);runOnUiThread(()->{Toast.makeText(this,"Container deleted",Toast.LENGTH_SHORT).show();refreshContainers();});}
                     catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Delete failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}
-                })).show()).setPositiveButton("Close",null).show();
+                })).show()).setPositiveButton("Select Windows EXE",(d,w)->selectWindowsGame(cfg)).show();
+    }
+    private void selectWindowsGame(ContainerConfig cfg){
+        pendingLaunchContainer=cfg;
+        Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        pick.setType("*/*");
+        startActivityForResult(pick,4102);
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode!=4102 || resultCode!=RESULT_OK || data==null || data.getData()==null || pendingLaunchContainer==null)return;
+        ContainerConfig cfg=pendingLaunchContainer; pendingLaunchContainer=null;
+        Uri uri=data.getData();
+        worker.execute(()->{
+            try{
+                File dir=new File(new File(new File(getFilesDir(),"containers"),cfg.id),"games");
+                if(!dir.isDirectory() && !dir.mkdirs())throw new IllegalStateException("Cannot create game library");
+                File exe=new File(dir,"selected-game.exe");
+                try(InputStream in=getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(exe,false)){
+                    if(in==null)throw new IllegalStateException("Cannot read selected file");
+                    byte[] buffer=new byte[65536];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+                    out.getFD().sync();
+                }
+                WindowsGameLauncher.validateLaunch(this,cfg,exe);
+            }catch(Exception ex){
+                runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Windows game launch unavailable")
+                    .setMessage(ex.getMessage()).setPositiveButton("OK",null).show());
+            }
+        });
     }
     private void refreshEngineStatus(){
         worker.execute(()->{
