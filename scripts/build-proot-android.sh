@@ -96,6 +96,34 @@ if "#include <string.h>" not in source:
     path.write_text("#include <string.h>" + chr(10) + source)
 PY
 
+# Standalone talloc 2.5.0 expects Samba's rep_memset_explicit compatibility
+# symbol. Provide the equivalent volatile-byte implementation in the PRoot
+# executable so the static dependency has no unresolved libreplace symbol.
+python3 - "$PROOT_SOURCE/src/GNUmakefile" "$PROOT_SOURCE/src/compat/rep_memset_explicit.c" <<'PY'
+from pathlib import Path
+import sys
+makefile = Path(sys.argv[1])
+source = Path(sys.argv[2])
+text = makefile.read_text()
+anchor = "extension/fix_symlink_size/fix_symlink_size.o"
+if text.count(anchor) != 1 or "compat/rep_memset_explicit.o" in text:
+    raise SystemExit("Unexpected upstream PRoot object list; refusing compatibility patch")
+text = text.replace(anchor, anchor + " \\\\n\\tcompat/rep_memset_explicit.o")
+makefile.write_text(text)
+source.parent.mkdir(parents=True, exist_ok=True)
+source.write_text("""#include <stddef.h>
+
+/* Match Samba libreplace's rep_memset_explicit contract without libreplace. */
+void *rep_memset_explicit(void *block, int value, size_t size) {
+    volatile unsigned char *bytes = (volatile unsigned char *) block;
+    for (size_t i = 0; i < size; ++i) {
+        bytes[i] = (unsigned char) value;
+    }
+    return block;
+}
+""")
+PY
+
 (
   cd "$PROOT_SOURCE/src"
   export CC AR="$TOOLCHAIN/bin/llvm-ar" RANLIB="$TOOLCHAIN/bin/llvm-ranlib"
@@ -120,7 +148,7 @@ printf '%s\n' "$PROOT_COMMIT" > "$OUTPUT/UPSTREAM-COMMIT.txt"
   echo "talloc SHA-256: $TALLOC_SHA256"
   echo "PRoot is a rootless ptrace-based Linux userspace launcher."
   echo "NDK binutils: use matching LLVM objcopy/objdump from the Android NDK toolchain."
-  echo "Local NDK compatibility patches: rename private loader basename helper; include string.h in ashmem source."
+  echo "Local compatibility patches: loader basename rename; ashmem string.h; talloc rep_memset_explicit shim."
   echo "Android device execution and SELinux/ptrace behavior still require physical-device validation."
   readelf -h "$OUTPUT/bin/proot" | grep -E 'Class:|Data:|Machine:'
   echo "Dynamic dependencies:"
