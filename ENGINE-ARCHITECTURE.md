@@ -81,3 +81,9 @@ The current APK has a native Android shell, runtime catalog/download verificatio
 - Wine source mirror and LGPL notice: https://github.com/wine-mirror/wine
 
 These references are discovery references, not immutable source pins. The build must record exact commit/tag identifiers before producing redistributable binaries.
+
+## Box64 build pipeline
+
+The repository workflow `.github/workflows/build-box64.yml` builds the pinned upstream revision on a native AArch64 Linux runner. The helper script refuses non-AArch64 hosts, enables ARM DynaRec, builds the Box64 target, verifies the ELF machine and interpreter, and places the upstream MIT license and build metadata beside the binary.
+
+The resulting CI artifact is a **component build for engineering validation only**. It is not a complete runtime package and is not yet wired into Runtime Manager. The dynamic dependencies shown in `BUILD-INFO.txt` must be resolved inside the eventual glibc root filesystem before the binary can be used on Android. The build workflow result must be checked before treating the artifact as produced.
