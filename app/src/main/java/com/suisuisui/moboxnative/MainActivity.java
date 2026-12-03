@@ -147,7 +147,7 @@ public final class MainActivity extends Activity {
             runOnUiThread(()->{
                 if(isFinishing() || engineStatusText==null)return;
                 engineStatusText.setText((report.ready()?"ENGINE READY":"ENGINE NOT READY")
-                    +"\\n"+report.detail+"\\nGraphics: "+graphics.detail);
+                    +"\n"+report.detail+"\nGraphics: "+graphics.detail);
             });
         });
     }
