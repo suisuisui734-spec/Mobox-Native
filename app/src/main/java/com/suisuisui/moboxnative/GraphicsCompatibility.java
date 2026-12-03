@@ -1,6 +1,7 @@
 package com.suisuisui.moboxnative;
 
 import android.content.Context;
+import android.content.pm.FeatureInfo;
 import android.content.pm.PackageManager;
 
 /**
@@ -21,11 +22,20 @@ public final class GraphicsCompatibility {
         }
     }
 
+    private static int featureVersion(PackageManager pm,String featureName) {
+        FeatureInfo[] features=pm.getSystemAvailableFeatures();
+        if(features==null) return 0;
+        for(FeatureInfo feature:features) {
+            if(feature!=null && featureName.equals(feature.name)) return feature.version;
+        }
+        return 0;
+    }
+
     public static Report inspect(Context context) {
         PackageManager pm=context.getPackageManager();
         boolean declared=pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL);
-        int level=pm.getSystemFeatureVersion(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL);
-        int version=pm.getSystemFeatureVersion(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION);
+        int level=featureVersion(pm,PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL);
+        int version=featureVersion(pm,PackageManager.FEATURE_VULKAN_HARDWARE_VERSION);
         String detail=declared
                 ? "Android reports Vulkan hardware level "+level+" and version "+version+
                   ". Mali driver, surface presentation, shader translation and DXVK/VKD3D still require on-device tests."
