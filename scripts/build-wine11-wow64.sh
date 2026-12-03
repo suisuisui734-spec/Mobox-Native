@@ -16,6 +16,9 @@ ACTUAL_COMMIT="$(git -C "$SOURCE_DIR" rev-parse HEAD)"
 [[ "$ACTUAL_COMMIT" == "$EXPECTED_COMMIT" ]] || { echo "Unexpected Wine source revision: $ACTUAL_COMMIT" >&2; exit 3; }
 
 mkdir -p "$(dirname "$ROOTFS")" "$(dirname "$OUTPUT")"
+SOURCE_DIR="$(realpath "$SOURCE_DIR")"
+ROOTFS="$(realpath -m "$ROOTFS")"
+OUTPUT="$(realpath -m "$OUTPUT")"
 if [[ ! -x "$ROOTFS/bin/sh" ]]; then
   debootstrap --arch=amd64 --variant=minbase noble "$ROOTFS" http://archive.ubuntu.com/ubuntu
 fi
@@ -29,7 +32,7 @@ mkdir -p build/wine11
   cd build/wine11
   "$SOURCE_DIR/configure" --enable-archs=i386,x86_64 --disable-tests --prefix=/usr
   make -j"${BUILD_JOBS:-2}"
-  make install DESTDIR="$(realpath "$ROOTFS")"
+  make install DESTDIR="$ROOTFS"
 )
 
 install -d "$ROOTFS/usr/share/doc/mobox-native"
