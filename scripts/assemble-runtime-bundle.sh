@@ -38,26 +38,39 @@ install -m 0644 "$WORK/bundle/wine-rootfs/usr/share/doc/mobox-native/BUILD-INFO.
 # whose absolute targets resolve within their own guest root into equivalent
 # relative links; reject links that would escape a guest root.
 python3 - "$WORK/bundle/linux-rootfs" "$WORK/bundle/wine-rootfs" <<'PY'
-import os, pathlib, sys
+import os, pathlib, stat, sys
 for root_arg in sys.argv[1:]:
     root = pathlib.Path(root_arg).resolve()
+    # Android supplies these virtual devices through PRoot bind mounts; never
+    # ship device nodes/FIFOs/sockets in an installable app runtime archive.
+    dev = root / "dev"
+    if dev.exists() and not dev.is_symlink():
+        for child in dev.iterdir():
+            if child.is_symlink() or child.is_file():
+                child.unlink()
+            elif child.is_dir():
+                import shutil
+                shutil.rmtree(child)
+    dev.mkdir(exist_ok=True)
     for current, dirs, files in os.walk(root, followlinks=False):
         for name in dirs + files:
             p = pathlib.Path(current) / name
-            if not p.is_symlink():
-                continue
-            target = os.readlink(p)
-            if target.startswith("/"):
-                resolved = (root / target.lstrip("/")).resolve(strict=False)
-                if not (resolved == root or root in resolved.parents):
-                    raise SystemExit(f"absolute symlink escapes root: {p} -> {target}")
-                relative = os.path.relpath(resolved, p.parent)
-                p.unlink()
-                p.symlink_to(relative)
+            if p.is_symlink():
+                target = os.readlink(p)
+                if target.startswith("/"):
+                    resolved = (root / target.lstrip("/")).resolve(strict=False)
+                    if not (resolved == root or root in resolved.parents):
+                        raise SystemExit(f"absolute symlink escapes root: {p} -> {target}")
+                    p.unlink()
+                    p.symlink_to(os.path.relpath(resolved, p.parent))
+                else:
+                    resolved = (p.parent / target).resolve(strict=False)
+                    if not (resolved == root or root in resolved.parents):
+                        raise SystemExit(f"relative symlink escapes root: {p} -> {target}")
             else:
-                resolved = (p.parent / target).resolve(strict=False)
-                if not (resolved == root or root in resolved.parents):
-                    raise SystemExit(f"relative symlink escapes root: {p} -> {target}")
+                mode = p.lstat().st_mode
+                if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode)):
+                    p.unlink()
 PY
 
 cat > "$WORK/bundle/manifest.json" <<'EOF'
@@ -79,6 +92,8 @@ cat > "$WORK/bundle/manifest.json" <<'EOF'
 EOF
 
 # Preserve executable bits and symbolic links, and make ownership deterministic.
-tar --zstd --numeric-owner --owner=0 --group=0 -cf "$OUTPUT" -C "$WORK/bundle" .
+tar --zstd --hard-dereference --numeric-owner --owner=0 --group=0 -cf "$OUTPUT" \
+  -C "$WORK/bundle" bin linux-rootfs wine-rootfs manifest.json \
+  PROOT-BUILD-INFO.txt BOX64-BUILD-INFO.txt WINE-BUILD-INFO.txt
 sha256sum "$OUTPUT" | tee "$OUTPUT.sha256"
 printf 'Bundle: %s\nSize: %s bytes\n' "$OUTPUT" "$(stat -c '%s' "$OUTPUT")"
