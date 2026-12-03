@@ -3,7 +3,7 @@ package com.suisuisui.moboxnative;
 import android.content.Context;
 import java.io.File;
 
-/** Runtime capability gate. Never reports engine readiness based on downloaded archives alone. */
+/** Runtime capability gate. Never reports readiness based on downloaded archives alone. */
 public final class EngineStatus {
     private EngineStatus() {}
 
@@ -21,8 +21,6 @@ public final class EngineStatus {
     public static Report inspect(Context context) {
         File libDir=new File(context.getApplicationInfo().nativeLibraryDir);
         boolean bridge=new File(libDir,"libmobox_engine.so").isFile();
-        // Runtime catalog is intentionally empty until upstream binaries are sourced,
-        // license-audited, pinned and validated for the target ABI.
         boolean box64=false, wine=false;
         File runtimes=new File(context.getFilesDir(),"runtimes");
         File[] packages=runtimes.listFiles(File::isDirectory);
@@ -32,23 +30,31 @@ public final class EngineStatus {
                 if(versions==null) continue;
                 for(File version:versions) {
                     File root=new File(version,"root");
-                    box64 |= new File(root,"usr/bin/box64").isFile()
-                            || new File(root,"bin/box64").isFile();
-                    wine |= new File(root,"usr/bin/wine").isFile()
-                            || new File(root,"usr/bin/wine64").isFile()
-                            || new File(root,"bin/wine").isFile();
+                    box64 |= hasAarch64(root,"usr/bin/box64")
+                            || hasAarch64(root,"bin/box64");
+                    wine |= hasWine(root,"usr/bin/wine")
+                            || hasWine(root,"usr/bin/wine64")
+                            || hasWine(root,"bin/wine");
                 }
             }
         }
-        String detail=(bridge?"JNI bridge found; ":"JNI bridge missing; ")
-                +(box64?"Box64 payload found; ":"Box64 payload missing; ")
-                +(wine?"Wine payload found.":"Wine payload missing.");
+        String detail=(bridge?"JNI bridge file found; ":"JNI bridge missing; ")
+                +(box64?"valid AArch64 Box64 ELF found; ":"valid AArch64 Box64 ELF missing; ")
+                +(wine?"valid 64-bit Wine ELF found.":"valid 64-bit Wine ELF missing.");
         return new Report(bridge,box64,wine,detail);
+    }
+
+    private static boolean hasAarch64(File root,String relative) {
+        return ElfBinaryInspector.isAarch64Executable(new File(root,relative));
+    }
+
+    private static boolean hasWine(File root,String relative) {
+        return ElfBinaryInspector.isWineExecutable(new File(root,relative));
     }
 
     public static boolean isAvailable(Context context) { return inspect(context).ready(); }
 
-    /** Retained for older call sites; the engine is not assumed available without a Context probe. */
+    /** Retained for older call sites; engine availability requires a Context probe. */
     @Deprecated public static boolean isAvailable() { return false; }
 
     public static String message() {
