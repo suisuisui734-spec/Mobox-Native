@@ -10,7 +10,7 @@
 
 ## Not implemented
 
-This bridge is a native build and diagnostics milestone, not a Wine/Box64 engine. It does not execute programs, create a Wine prefix, translate x86_64 instructions, or initialize graphics.
+This bridge is a native build and diagnostics milestone, not a Wine/Box64 engine. It does not execute Windows programs, create a Wine prefix, translate x86_64 instructions, or initialize graphics. PRoot is only the rootless Linux guest launcher.
 
 The runtime catalog remains empty until real package URLs, upstream revisions, redistribution licenses, exact sizes and SHA-256 digests are verified. The empty prefix workspace must not be described as an initialized Wine prefix.
 
