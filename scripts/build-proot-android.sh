@@ -92,7 +92,7 @@ import sys
 path = Path(sys.argv[1])
 source = path.read_text()
 if "#include <string.h>" not in source:
-    path.write_text("#include <string.h>\\n" + source)
+    path.write_text("#include <string.h>" + chr(10) + source)
 PY
 
 (
