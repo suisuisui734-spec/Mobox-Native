@@ -2,25 +2,30 @@ package com.suisuisui.moboxnative;
 
 import android.content.Context;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
 
-/** Downloads and verifies catalogued runtime archives into private app storage. */
+/** Downloads, verifies and safely extracts catalogued runtime archives. */
 public final class RuntimeManager {
     private static final int CONNECT_TIMEOUT_MS=15000, READ_TIMEOUT_MS=30000;
     private RuntimeManager() {}
 
+    private static File versionDir(Context context, RuntimeCatalog.PackageEntry entry) {
+        return new File(new File(new File(context.getFilesDir(),"runtimes"),entry.id),entry.version);
+    }
+
     public static File downloadAndVerify(Context context, RuntimeCatalog.PackageEntry entry) throws Exception {
-        File dir = new File(new File(new File(context.getFilesDir(),"runtimes"),entry.id),entry.version);
+        File dir=versionDir(context,entry);
         if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("Cannot create runtime directory");
         File part=new File(dir,"package.part"), ready=new File(dir,"package.verified");
         HttpURLConnection c=(HttpURLConnection)new URL(entry.downloadUrl.toExternalForm()).openConnection();
         c.setConnectTimeout(CONNECT_TIMEOUT_MS); c.setReadTimeout(READ_TIMEOUT_MS);
         c.setInstanceFollowRedirects(false);
-        c.setRequestProperty("User-Agent","MoboxNative/0.2");
+        c.setRequestProperty("User-Agent","MoboxNative/0.3");
         try {
             if (c.getResponseCode()!=HttpURLConnection.HTTP_OK)
                 throw new IllegalStateException("Download failed: HTTP "+c.getResponseCode());
@@ -38,22 +43,40 @@ public final class RuntimeManager {
                 out.getFD().sync();
             }
             if (total!=entry.sizeBytes) throw new IllegalStateException("Downloaded size mismatch");
-            StringBuilder hex=new StringBuilder();
-            for(byte b:md.digest()) hex.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
-            if(!hex.toString().equals(entry.sha256)) throw new SecurityException("SHA-256 mismatch");
-            if(ready.exists() && !ready.delete()) throw new IllegalStateException("Cannot replace verified package");
-            if(!part.renameTo(ready)) throw new IllegalStateException("Cannot finalize package");
+            if (!toHex(md.digest()).equals(entry.sha256)) throw new SecurityException("SHA-256 mismatch");
+            if (ready.exists() && !ready.delete()) throw new IllegalStateException("Cannot replace verified package");
+            if (!part.renameTo(ready)) throw new IllegalStateException("Cannot finalize package");
             return ready;
         } catch(Exception ex) {
-            // Never leave an unverified partial download available as an installed runtime.
             //noinspection ResultOfMethodCallIgnored
             part.delete();
             throw ex;
         } finally { c.disconnect(); }
     }
 
+    public static File extractVerifiedZip(Context context, RuntimeCatalog.PackageEntry entry) throws Exception {
+        if (!"zip".equals(entry.archiveFormat)) throw new IllegalArgumentException("Unsupported archive format");
+        File archive=new File(versionDir(context,entry),"package.verified");
+        if (!archive.isFile() || archive.length()!=entry.sizeBytes)
+            throw new SecurityException("Verified package is not present");
+        MessageDigest md=MessageDigest.getInstance("SHA-256");
+        try (InputStream in=new FileInputStream(archive)) {
+            byte[] b=new byte[65536]; int n;
+            while ((n=in.read(b))!=-1) md.update(b,0,n);
+        }
+        if (!toHex(md.digest()).equals(entry.sha256)) throw new SecurityException("Stored package digest mismatch");
+        File root=new File(versionDir(context,entry),"root");
+        return RuntimeArchiveExtractor.extractZip(archive,root);
+    }
+
+    private static String toHex(byte[] bytes) {
+        StringBuilder out=new StringBuilder();
+        for(byte b:bytes) out.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
+        return out.toString();
+    }
+
     public static boolean isInstalled(Context context, RuntimeCatalog.PackageEntry entry) {
-        File f=new File(new File(new File(new File(context.getFilesDir(),"runtimes"),entry.id),entry.version),"package.verified");
+        File f=new File(versionDir(context,entry),"package.verified");
         return f.isFile() && f.length()==entry.sizeBytes;
     }
 }

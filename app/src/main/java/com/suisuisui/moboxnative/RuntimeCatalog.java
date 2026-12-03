@@ -8,12 +8,12 @@ public final class RuntimeCatalog {
     private RuntimeCatalog() {}
 
     public static final class PackageEntry {
-        public final String id, version, displayName, abi, sha256;
+        public final String id, version, displayName, abi, sha256, archiveFormat;
         public final URL downloadUrl;
         public final long sizeBytes;
 
         public PackageEntry(String id, String version, String displayName, String abi,
-                            URL downloadUrl, String sha256, long sizeBytes) {
+                            URL downloadUrl, String sha256, long sizeBytes, String archiveFormat) {
             if (!safeToken(id) || !safeToken(version))
                 throw new IllegalArgumentException("Invalid runtime id/version");
             if (displayName == null || displayName.trim().isEmpty())
@@ -26,9 +26,11 @@ public final class RuntimeCatalog {
                 throw new IllegalArgumentException("Pinned SHA-256 required");
             if (sizeBytes <= 0 || sizeBytes > 4L * 1024 * 1024 * 1024)
                 throw new IllegalArgumentException("Invalid package size");
+            if (!"zip".equals(archiveFormat))
+                throw new IllegalArgumentException("Only ZIP archives are currently supported");
             this.id=id; this.version=version; this.displayName=displayName; this.abi=abi;
             this.downloadUrl=downloadUrl; this.sha256=sha256.toLowerCase(Locale.ROOT);
-            this.sizeBytes=sizeBytes;
+            this.sizeBytes=sizeBytes; this.archiveFormat=archiveFormat;
         }
 
         private static boolean safeToken(String value) {

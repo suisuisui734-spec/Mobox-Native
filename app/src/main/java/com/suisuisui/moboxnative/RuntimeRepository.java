@@ -45,7 +45,7 @@ public final class RuntimeRepository {
                 result.add(new RuntimeCatalog.PackageEntry(
                     e.getString("id"), e.getString("version"), e.getString("name"),
                     e.getString("abi"), new URL(e.getString("url")),
-                    e.getString("sha256"), e.getLong("size_bytes")));
+                    e.getString("sha256"), e.getLong("size_bytes"), e.getString("archive_format")));
             }
             return result;
         } finally { c.disconnect(); }

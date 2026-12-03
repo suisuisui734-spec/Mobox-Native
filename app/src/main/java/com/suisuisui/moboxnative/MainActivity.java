@@ -75,7 +75,8 @@ public final class MainActivity extends Activity {
                 worker.execute(()->{
                     try{
                         File f=RuntimeManager.downloadAndVerify(this,entry);
-                        runOnUiThread(()->Toast.makeText(this,"Verified package saved: "+f.getParent(),Toast.LENGTH_LONG).show());
+                        File extracted=RuntimeManager.extractVerifiedZip(this,entry);
+                        runOnUiThread(()->Toast.makeText(this,"Verified and extracted: "+extracted.getAbsolutePath(),Toast.LENGTH_LONG).show());
                     }catch(Exception ex){runOnUiThread(()->Toast.makeText(this,"Install failed: "+ex.getMessage(),Toast.LENGTH_LONG).show());}
                 });
             }).show();

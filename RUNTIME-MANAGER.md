@@ -9,21 +9,10 @@ The Android app reads `runtime-catalog.json` from this repository's raw HTTPS en
 - `url`: direct HTTPS download URL (redirects are intentionally rejected)
 - `size_bytes`: exact archive size
 - `sha256`: trusted 64-character SHA-256 digest
+- `archive_format`: currently only `zip`
 
-Example item (documentation only; not a real package and must not be copied as a release):
-```json
-{
-  "id": "example-runtime",
-  "version": "1.0.0",
-  "name": "Example ARM64 runtime",
-  "abi": "arm64-v8a",
-  "url": "https://downloads.example.invalid/runtime.tar.zst",
-  "size_bytes": 123456,
-  "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-}
-```
+The downloader stores the package under the app-private directory `files/runtimes/<id>/<version>/package.verified`. It enforces HTTPS, exact size, a 4 GiB package ceiling, and SHA-256 verification. Redirects are rejected.
 
-Downloads are stored in the app-private directory `files/runtimes/<id>/<version>/package.verified`.
-The app enforces HTTPS, exact size, a 4 GiB per-package upper bound, and SHA-256 verification. It rejects redirects and removes partial files after errors.
+ZIP extraction re-hashes the stored archive, rejects absolute paths, traversal components, backslashes, duplicate entries, and expansion beyond configured limits. It extracts to a staging directory and only renames it into place after successful completion. ZIP metadata is not allowed to create symlinks or restore permissions.
 
-**Important limitations:** this phase does not extract archives, execute downloaded binaries, install Wine/Box64, create Wine prefixes, or launch Windows games. Those steps require a separately reviewed archive extractor and a real, license-compatible ARM64 runtime package with a verified release digest. The catalog is intentionally empty until such a package is published and checked.
+**Important limitations:** the catalog remains empty until a real package and its digest are published. This version supports ZIP only; it does not extract `.tar.zst`, `.tzst`, or other archive formats. It does not execute extracted binaries, install Wine/Box64, create Wine prefixes, or launch Windows games. Linux runtime executable permissions and the full Mobox userspace still require a separately reviewed integration.
