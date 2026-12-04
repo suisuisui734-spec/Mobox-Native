@@ -9,16 +9,13 @@ import android.os.HandlerThread;
 import android.os.ParcelFileDescriptor;
 import android.system.Os;
 import android.system.OsConstants;
-import android.system.UnixSocketAddress;
 
 import io.github.mekhontsev.magicdesk.audio.AudioEngine;
 
 import java.io.File;
-import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.SocketAddress;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -43,8 +40,8 @@ final class MoboxAudioSession implements AutoCloseable {
 
     private final File directory;
     private final String ownerId;
-    private final FileDescriptor pipeWireServer;
-    private final FileDescriptor pulseServer;
+    private final ParcelFileDescriptor pipeWireServer;
+    private final ParcelFileDescriptor pulseServer;
     private final AudioEngine engine;
     private final AudioManager audioManager;
     private final AudioFocusRequest focusRequest;
@@ -71,7 +68,7 @@ final class MoboxAudioSession implements AutoCloseable {
     };
 
     private MoboxAudioSession(File directory, String ownerId,
-                              FileDescriptor pipeWireServer, FileDescriptor pulseServer,
+                              ParcelFileDescriptor pipeWireServer, ParcelFileDescriptor pulseServer,
                               AudioEngine engine, AudioManager audioManager,
                               AudioFocusRequest focusRequest,
                               HandlerThread controlThread, Handler control) {
@@ -95,8 +92,8 @@ final class MoboxAudioSession implements AutoCloseable {
         if (!directory.mkdir()) throw new IOException("Cannot create audio session directory");
         Os.chmod(directory.getAbsolutePath(), 0700);
 
-        FileDescriptor pipeWire = null;
-        FileDescriptor pulse = null;
+        ParcelFileDescriptor pipeWire = null;
+        ParcelFileDescriptor pulse = null;
         AudioEngine engine = null;
         HandlerThread controlThread = null;
         try {
@@ -120,7 +117,7 @@ final class MoboxAudioSession implements AutoCloseable {
             final MoboxAudioSession[] holder = new MoboxAudioSession[1];
             AudioAttributes attributes = new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_GAME)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build();
             AudioFocusRequest request = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                     .setAudioAttributes(attributes)
@@ -134,8 +131,8 @@ final class MoboxAudioSession implements AutoCloseable {
                     "mobox-" + UUID.randomUUID(), pipeWire, pulse, engine, manager, request,
                     controlThread, handler);
             holder[0] = session;
-            FileDescriptor pipeWireSocket = pipeWire;
-            FileDescriptor pulseSocket = pulse;
+            ParcelFileDescriptor pipeWireSocket = pipeWire;
+            ParcelFileDescriptor pulseSocket = pulse;
             session.acceptors.execute(() -> session.acceptLoop(pipeWireSocket, 0));
             session.acceptors.execute(() -> session.acceptLoop(pulseSocket, 1));
             handler.post(session.poll);
@@ -221,41 +218,37 @@ final class MoboxAudioSession implements AutoCloseable {
         engine.playback(focusHeld && !outputFailed, ducked);
     }
 
-    private void acceptLoop(FileDescriptor server, int protocol) {
+    private void acceptLoop(ParcelFileDescriptor server, int protocol) {
         while (!closed.get()) {
-            FileDescriptor accepted = null;
+            ParcelFileDescriptor accepted = null;
             try {
-                accepted = Os.accept(server, (SocketAddress) null);
-                ParcelFileDescriptor duplicate = ParcelFileDescriptor.dup(accepted);
-                int detached = duplicate.detachFd();
-                Os.close(accepted);
+                int acceptedFd = NativeEngine.acceptUnixSocket(server.getFd());
+                if (acceptedFd < 0) {
+                    int errno = -acceptedFd;
+                    if (closed.get() || errno == OsConstants.EBADF || errno == OsConstants.EINVAL) return;
+                    if (errno == OsConstants.EINTR || errno == OsConstants.EAGAIN) continue;
+                    android.util.Log.w("MoboxAudio", "Audio socket accept failed, errno=" + errno);
+                    return;
+                }
+                accepted = ParcelFileDescriptor.adoptFd(acceptedFd);
+                int detached = accepted.detachFd();
                 accepted = null;
                 // AudioEngine owns and closes the detached descriptor for both success and failure.
                 engine.accept(protocol, detached, ownerId);
             } catch (Exception error) {
                 closeQuietly(accepted);
-                if (!closed.get() && error instanceof android.system.ErrnoException) {
-                    int errno = ((android.system.ErrnoException) error).errno;
-                    if (errno == OsConstants.EINTR || errno == OsConstants.EAGAIN) continue;
-                }
                 if (closed.get()) return;
                 android.util.Log.w("MoboxAudio", "Guest audio connection rejected", error);
             }
         }
     }
 
-    private static FileDescriptor createServerSocket(String path) throws Exception {
-        FileDescriptor descriptor = Os.socket(OsConstants.AF_UNIX,
-                OsConstants.SOCK_STREAM | OsConstants.SOCK_CLOEXEC, 0);
-        boolean success = false;
-        try {
-            Os.bind(descriptor, new UnixSocketAddress(path));
-            Os.listen(descriptor, 8);
-            success = true;
-            return descriptor;
-        } finally {
-            if (!success) closeQuietly(descriptor);
+    private static ParcelFileDescriptor createServerSocket(String path) throws Exception {
+        int descriptor = NativeEngine.createUnixServerSocket(path);
+        if (descriptor < 0) {
+            throw new IOException("Cannot create audio Unix socket; errno=" + (-descriptor));
         }
+        return ParcelFileDescriptor.adoptFd(descriptor);
     }
 
     private static void copyConfiguration(Context context, File directory) throws IOException {
@@ -270,14 +263,15 @@ final class MoboxAudioSession implements AutoCloseable {
         Os.chmod(config.getAbsolutePath(), 0600);
     }
 
-    private static void closeQuietly(FileDescriptor descriptor) {
+    private static void closeQuietly(ParcelFileDescriptor descriptor) {
         if (descriptor == null) return;
-        try { Os.close(descriptor); } catch (Exception ignored) { }
+        try { descriptor.close(); } catch (Exception ignored) { }
     }
 
-    private static void shutdownSocket(FileDescriptor descriptor) {
+    private static void shutdownSocket(ParcelFileDescriptor descriptor) {
         if (descriptor == null) return;
-        try { Os.shutdown(descriptor, OsConstants.SHUT_RDWR); } catch (Exception ignored) { }
+        try { Os.shutdown(descriptor.getFileDescriptor(), OsConstants.SHUT_RDWR); }
+        catch (Exception ignored) { }
         closeQuietly(descriptor);
     }
 
