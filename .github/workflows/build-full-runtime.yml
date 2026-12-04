@@ -13,8 +13,7 @@ on:
       - 'scripts/package-box64-rootfs.sh'
       - 'scripts/assemble-runtime-bundle.sh'
       - 'scripts/assemble-system-core.sh'
-      - 'app/src/**'
-      - 'app/build.gradle'
+      - 'scripts/package-graphics-runtime.sh'
       - 'app/src/**'
       - 'app/build.gradle'
   push:
@@ -27,6 +26,7 @@ on:
       - 'scripts/package-box64-rootfs.sh'
       - 'scripts/assemble-runtime-bundle.sh'
       - 'scripts/assemble-system-core.sh'
+      - 'scripts/package-graphics-runtime.sh'
       - 'app/src/**'
       - 'app/build.gradle'
 
@@ -224,12 +224,38 @@ jobs:
                   path.symlink_to(os.path.relpath(first, path.parent))
                   converted += 1
                   saved_bytes += info.st_size
+
+          # Rebase absolute links as guest-root-relative links. Android extracts
+          # into app-private storage, where a literal /var link would point at
+          # Android's host filesystem instead of this Wine root.
+          absolute_links = 0
+          for current, dirs, files in os.walk(root, followlinks=False):
+              for name in sorted(dirs + files):
+                  path = pathlib.Path(current) / name
+                  if not path.is_symlink():
+                      mode = path.lstat().st_mode
+                      if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode)):
+                          raise SystemExit(f"Unsupported special Wine runtime entry: {path}")
+                      continue
+                  target = os.readlink(path)
+                  if target.startswith("/"):
+                      resolved = pathlib.Path(os.path.normpath(os.fspath(root / target.lstrip("/"))))
+                  else:
+                      resolved = pathlib.Path(os.path.normpath(os.fspath(path.parent / target)))
+                  if resolved == path or (resolved != root and root not in resolved.parents):
+                      raise SystemExit(f"Wine symlink escapes runtime root or targets itself: {path} -> {target}")
+                  if target.startswith("/"):
+                      path.unlink()
+                      path.symlink_to(os.path.relpath(resolved, path.parent))
+                      absolute_links += 1
+
           expanded_bytes = sum(
               path.lstat().st_size
               for path in root.rglob("*")
               if stat.S_ISREG(path.lstat().st_mode)
           )
           print(f"Converted hard links to relative symlinks: {converted}")
+          print(f"Converted guest-absolute symlinks: {absolute_links}")
           print(f"Expanded bytes avoided: {saved_bytes}")
           print(f"Runtime regular-file expansion: {expanded_bytes} bytes")
           if expanded_bytes > 8 * 1024**3:
@@ -262,9 +288,31 @@ jobs:
           retention-days: 30
           compression-level: 0
 
+  graphics:
+    name: Package pinned offline Wine graphics components
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: project
+      - name: Install graphics archive tools
+        run: sudo apt-get update && sudo apt-get install -y zstd unzip
+      - name: Download, verify and package DXVK 2.7 and VKD3D-Proton 3.2
+        run: |
+          cd project
+          OUTPUT="../dist/graphics-runtime.zip" bash ./scripts/package-graphics-runtime.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: component-graphics-runtime
+          path: dist/graphics-runtime.zip
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
   assemble:
     name: Build one APK with bundled System Core and separate Wine 11 package
-    needs: [proot, box64, box64-android, wine]
+    needs: [proot, box64, box64-android, wine, graphics]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -292,6 +340,10 @@ jobs:
         with:
           name: component-wine11-wow64-x86_64
           path: dist/components/wine
+      - uses: actions/download-artifact@v4
+        with:
+          name: component-graphics-runtime
+          path: dist/components/graphics
       - name: Stage Android host executables and assemble APK-bundled System Core
         run: |
           set -euo pipefail
@@ -310,6 +362,8 @@ jobs:
             dist/components/box64/mobox-box64-glibc-arm64.tar.zst \
             dist/system-core.tar.zst
           install -m 0644 dist/system-core.tar.zst project/app/src/main/assets/system-core.tar.zst
+          install -m 0644 dist/components/graphics/graphics-runtime.zip \
+            project/app/src/main/assets/graphics-runtime.zip
       - name: Align pinned X11 libraries with stable Android API 36
         run: |
           set -euo pipefail

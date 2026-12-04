@@ -377,9 +377,11 @@ public final class MainActivity extends Activity {
         addComponentStatus(components, "Wine 11 WoW64", wineInstalled);
         addComponentStatus(components, "Embedded X11 display", true);
         addComponentStatus(components, "PipeWire / AAudio host", true);
-        addComponentStatus(components, "WineD3D (built-in)", wineInstalled);
-        addComponentStatus(components, "DXVK / VKD3D (guest Vulkan)", false);
-        TextView componentNote = muted("WineD3D selects Wine's built-in Direct3D DLLs. DXVK/VKD3D remain unavailable until a compatible x86_64 guest Vulkan bridge and required Mali features are verified; Android host Vulkan detection alone is not enough.", 10);
+        boolean graphicsBundle = GraphicsRuntimeManager.isBundled(this);
+        addComponentStatus(components, "WineD3D (built into Wine 11)", wineInstalled);
+        addComponentStatus(components, "DXVK 2.7 DLL payload", graphicsBundle);
+        addComponentStatus(components, "VKD3D-Proton 3.2 DLL payload", graphicsBundle);
+        TextView componentNote = muted("WineD3D is part of Wine 11. DXVK 2.7 and VKD3D-Proton 3.2 are bundled in the APK, so they do not need separate downloads. Vulkan renderer use is gated by the Android host feature check; this does not certify actual Mali/Box64 game rendering.", 10);
         LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
         noteParams.topMargin = dp(7);
         components.addView(componentNote, noteParams);
@@ -661,7 +663,7 @@ public final class MainActivity extends Activity {
         createRendererPicker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
                 GraphicsBackendConfig.labels()));
         addFormField(graphics, "Renderer", createRendererPicker);
-        TextView graphicsNote = muted("Automatic leaves Wine's DLL load order unchanged. WineD3D forces the built-in Direct3D DLLs. This is not a promise of GPU acceleration; guest OpenGL must still work. DXVK/VKD3D remain unavailable until guest Vulkan is connected.", 10);
+        TextView graphicsNote = muted("WineD3D uses Wine 11's built-in DLLs. DXVK 2.7 and VKD3D-Proton 3.2 are included in this APK; their use is checked against the phone's Vulkan API and required extensions before installation into a prefix.", 10);
         LinearLayout.LayoutParams graphicsNoteParams = new LinearLayout.LayoutParams(-1, -2);
         graphicsNoteParams.topMargin = dp(7);
         graphics.addView(graphicsNote, graphicsNoteParams);
@@ -948,7 +950,7 @@ public final class MainActivity extends Activity {
             addSettingRow(graphics, "Renderer", GraphicsBackendConfig.labelFor(cfg.graphicsBackend),
                     () -> showGraphicsRendererPicker(cfg));
             TextView note = muted(GraphicsBackendConfig.descriptionFor(cfg.graphicsBackend)
-                    + " DXVK/VKD3D are not enabled because this build has no verified guest Vulkan bridge.", 11);
+                    + " DLL payloads are bundled in the APK; host feature checks do not guarantee game compatibility on this GPU.", 11);
             LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
             noteParams.topMargin = dp(7);
             graphics.addView(note, noteParams);
@@ -1206,10 +1208,7 @@ public final class MainActivity extends Activity {
 
 
     private void showGraphicsRendererPicker(ContainerConfig cfg) {
-        String[] labels = {
-            "Automatic — leave Wine's current DLL load order unchanged",
-            "WineD3D — force Wine's built-in Direct3D DLLs"
-        };
+        String[] labels = GraphicsBackendConfig.labels();
         int selected = GraphicsBackendConfig.selectionFor(cfg.graphicsBackend);
         new AlertDialog.Builder(this)
             .setTitle("Container graphics renderer")

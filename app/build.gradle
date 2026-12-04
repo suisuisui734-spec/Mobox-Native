@@ -46,7 +46,7 @@ android {
     }
 
     androidResources {
-        noCompress += ['zst']
+        noCompress += ['zst', 'zip']
     }
 }
 
@@ -83,8 +83,19 @@ def verifyRuntimeHostExecutables = tasks.register('verifyRuntimeHostExecutables'
         }
     }
 }
+def graphicsRuntimeAsset = file('src/main/assets/graphics-runtime.zip')
+def verifyBundledGraphicsRuntime = tasks.register('verifyBundledGraphicsRuntime') {
+    inputs.file(graphicsRuntimeAsset)
+    doLast {
+        if (!graphicsRuntimeAsset.isFile() || graphicsRuntimeAsset.length() == 0L) {
+            throw new GradleException(
+                "Missing APK-bundled DXVK/VKD3D payload: ${graphicsRuntimeAsset}. Run scripts/package-graphics-runtime.sh before building."
+            )
+        }
+    }
+}
 tasks.named('preBuild').configure {
-    dependsOn prepareEmbeddedXkbAssets, verifyRuntimeHostExecutables
+    dependsOn prepareEmbeddedXkbAssets, verifyRuntimeHostExecutables, verifyBundledGraphicsRuntime
 }
 
 dependencies {
