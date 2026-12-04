@@ -50,6 +50,13 @@ android {
 
     testOptions { unitTests.returnDefaultValues = true }
 
+    packaging {
+        jniLibs {
+            useLegacyPackaging true
+            keepDebugSymbols += ['**/libproot.so', '**/libbox64.so']
+        }
+    }
+
     androidResources {
         noCompress += ['zst']
     }
@@ -72,7 +79,25 @@ def prepareEmbeddedXkbAssets = tasks.register('prepareEmbeddedXkbAssets', Sync) 
     into(embeddedXkbAssets)
 }
 android.sourceSets.main.assets.srcDir(embeddedXkbAssets)
-tasks.named('preBuild').configure { dependsOn prepareEmbeddedXkbAssets }
+def runtimeHostExecutables = [
+    file('src/main/jniLibs/arm64-v8a/libproot.so'),
+    file('src/main/jniLibs/arm64-v8a/libbox64.so')
+]
+def verifyRuntimeHostExecutables = tasks.register('verifyRuntimeHostExecutables') {
+    inputs.files(runtimeHostExecutables)
+    doLast {
+        runtimeHostExecutables.each { binary ->
+            if (!binary.isFile() || binary.length() == 0L) {
+                throw new GradleException(
+                    "Missing APK-packaged host executable: ${binary}. Run the runtime staging step before building."
+                )
+            }
+        }
+    }
+}
+tasks.named('preBuild').configure {
+    dependsOn prepareEmbeddedXkbAssets, verifyRuntimeHostExecutables
+}
 
 dependencies {
     implementation 'androidx.documentfile:documentfile:1.0.1'
