@@ -196,7 +196,7 @@ jobs:
           # dot path components to prevent traversal and ambiguous TAR entries.
           (
             cd "$ROOT"
-            find . -mindepth 1 -printf '%P\\0' |
+            find . -mindepth 1 -printf '%P\0' |
               tar --null -T - --zstd --numeric-owner --owner=0 --group=0 -cf "$OUTPUT"
           )
           zstd -t "$OUTPUT"
