@@ -124,12 +124,12 @@ public final class GameDisplayActivity extends Activity {
                 gameProcess = result.process;
                 gameLog = result.logFile;
                 main.post(() -> {
-                    if (!closing) status.setText("Wine process started. Game display is experimental.\\nLog: "
+                    if (!closing) status.setText("Wine process started. Game display is experimental.\nLog: "
                             + gameLog.getAbsolutePath());
                 });
                 int exit = result.process.waitFor();
                 main.post(() -> {
-                    if (!closing) status.setText("Windows process ended (exit " + exit + ").\\nLog: "
+                    if (!closing) status.setText("Windows process ended (exit " + exit + ").\nLog: "
                             + result.logFile.getAbsolutePath());
                 });
             } catch (InterruptedException interrupted) {
