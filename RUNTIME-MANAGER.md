@@ -23,4 +23,9 @@ This package is a **Linux userspace + Box64 component only**. It does not contai
 
 ## Current limitations
 
-The catalog remains empty until a complete runtime package and its immutable public download URL, exact size, digest, source revisions, and redistribution licenses are verified. TAR.ZST extraction does not make a Linux userspace runnable: this app still does not execute extracted binaries, initialize Wine prefixes, or launch Windows games. Hard links, device nodes and FIFOs are deliberately rejected.
+The catalog currently contains the published composite Wine 11 + Box64 + PRoot runtime release v0.1.0, with a pinned HTTPS URL, exact size and SHA-256. The release is a component runtime package; physical-device Windows-game compatibility is not implied. TAR.ZST extraction does not make a Linux userspace runnable: this app still does not execute extracted binaries, initialize Wine prefixes, or launch Windows games. Hard links, device nodes and FIFOs are deliberately rejected.
+
+
+## Runtime execution boundary
+
+After installation, the app can structurally inspect the runtime and run a command smoke test for PRoot, Box64 and Wine. This checks command startup only. It does not include an Android game display server, graphics translation, audio or controls. The app must keep game launch disabled until those pieces and physical-device tests are complete.
