@@ -621,7 +621,11 @@ public final class MainActivity extends Activity {
         worker.execute(() -> {
             try {
                 List<ContainerConfig> list = ContainerManager.list(this);
-                runOnUiThread(() -> renderContainers(list));
+                runOnUiThread(() -> {
+                    if (currentPage == 1) renderLibraryPage();
+                    else if (currentPage == 2) renderSettingsPage();
+                    else renderContainers(list);
+                });
             } catch (Exception e) {
                 runOnUiThread(() -> Toast.makeText(this, "Container list error: " + e.getMessage(),
                     Toast.LENGTH_LONG).show());
@@ -911,7 +915,7 @@ public final class MainActivity extends Activity {
 
     private void showGraphicsRendererPicker(ContainerConfig cfg) {
         String[] labels = {
-            "Automatic — use Android Vulkan when available, otherwise software",
+            "Automatic — use the configured backend; Vulkan acceleration is not yet validated",
             "Software — compatibility fallback; may be slower"
         };
         int selected = "software".equals(cfg.graphicsBackend) ? 1 : 0;
@@ -1063,7 +1067,7 @@ public final class MainActivity extends Activity {
 
     private void showInstalledGames(ContainerConfig cfg) {
         EngineStatus.Report report = EngineStatus.inspect(this);
-        if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_INTEGRATED) {
+        if (!report.ready() || !GAME_DISPLAY_BACKEND_INTEGRATED) {
             showLaunchBlockedDialog();
             return;
         }
@@ -1287,8 +1291,8 @@ public final class MainActivity extends Activity {
 
     private void showLaunchBlockedDialog() {
         new AlertDialog.Builder(this)
-            .setTitle("Game launch is not ready")
-            .setMessage("Run the runtime test first. The game launcher unlocks only after PRoot, Box64 and Wine pass.")
+            .setTitle("Runtime is not ready")
+            .setMessage("The required Wine 11, Box64 or PRoot files are missing or not executable. Check Runtime Manager and engine details. The optional runtime test is not required to unlock the game list.")
             .setNegativeButton("Close", null)
             .setPositiveButton("Details", (dialog, which) -> showEngineDetails())
             .show();
@@ -1382,6 +1386,19 @@ public final class MainActivity extends Activity {
                     }
                 });
             }).show();
+    }
+
+    @Override public void onBackPressed() {
+        if (selectedContainerId != null || currentPage == -1) {
+            selectedContainerId = null;
+            showMainPage(0);
+            return;
+        }
+        if (currentPage != 0) {
+            showMainPage(0);
+            return;
+        }
+        super.onBackPressed();
     }
 
     @Override protected void onDestroy() {
