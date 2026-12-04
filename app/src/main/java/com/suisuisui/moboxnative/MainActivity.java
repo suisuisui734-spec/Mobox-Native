@@ -754,7 +754,7 @@ public final class MainActivity extends Activity {
                     String[] labels = new String[games.size()];
                     for (int i = 0; i < games.size(); i++) {
                         GameLibraryManager.GameEntry game = games.get(i);
-                        labels[i] = game.displayName + "\\n" + game.relativePath;
+                        labels[i] = game.displayName + " — " + game.relativePath;
                     }
                     new AlertDialog.Builder(this).setTitle("Installed Windows games")
                         .setItems(labels, (dialog, which) ->
