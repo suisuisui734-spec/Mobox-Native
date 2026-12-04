@@ -127,10 +127,10 @@ jobs:
           compression-level: 0
 
   assemble:
-    name: Assemble and validate composite runtime
+    name: Build one APK with bundled System Core and separate Wine 11 package
     needs: [proot, box64, wine]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -149,19 +149,52 @@ jobs:
         with:
           name: component-wine11-wow64-x86_64
           path: dist/components/wine
-      - name: Assemble composite runtime package
+      - name: Assemble APK-bundled System Core (Wine excluded)
         run: |
-          bash project/scripts/assemble-runtime-bundle.sh \
+          bash project/scripts/assemble-system-core.sh \
             dist/components/proot/mobox-proot-android-arm64.tar.zst \
             dist/components/box64/mobox-box64-glibc-arm64.tar.zst \
-            dist/components/wine/mobox-wine11-wow64-x86_64.tar.zst \
-            dist/mobox-native-full-arm64-wine11.tar.zst
+            dist/system-core.tar.zst
+          mkdir -p project/app/src/main/assets
+          install -m 0644 dist/system-core.tar.zst project/app/src/main/assets/system-core.tar.zst
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: 15859902
+          accept-android-sdk-licenses: 'true'
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 cmake;3.22.1 ndk;27.2.12479018'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Test and build the single APK
+        run: |
+          cd project
+          gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: mobox-native-full-arm64-wine11
+          name: mobox-native-single-apk
+          path: project/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobox-wine11-runtime-separate
           path: |
-            dist/mobox-native-full-arm64-wine11.tar.zst
-            dist/mobox-native-full-arm64-wine11.tar.zst.sha256
+            dist/components/wine/mobox-wine11-wow64-x86_64.tar.zst
+            dist/components/wine/mobox-wine11-wow64-x86_64.tar.zst.sha256
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobox-system-core-build-input
+          path: |
+            dist/system-core.tar.zst
+            dist/system-core.tar.zst.sha256
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
