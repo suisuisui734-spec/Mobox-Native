@@ -29,7 +29,7 @@ The APK pipeline verifies the published runtime digest. The existing Wine 11 run
 - Device-side command smoke test attempting PRoot guest shell, Box64 `--version`, and Wine `--version`.
 - JNI Vulkan physical-device enumeration (GPU identity, API/driver version, and swapchain-extension visibility).
 - Embedded X11 server source integration from a pinned GPL-3.0 source submodule.
-- Experimental X11 session bridge: app_process launch, session/authentication handshake, X11 connection, Android `SurfaceView`, per-container resolution, Xauthority/socket bind mounts, and basic touch/keyboard forwarding to the X output.
+- Experimental X11 session bridge: app_process launch, session/authentication handshake, X11 connection, Android `SurfaceView`, per-container resolution, Xauthority/socket bind mounts, direct touch/keyboard forwarding, and a basic optional on-screen WASD/action-key overlay.
 - Game EXEs launch with the containing folder as Wine's working directory, so relative DLL and game-data lookups have the correct base path.
 - In-app display of open-source license notices.
 
@@ -40,7 +40,7 @@ The APK pipeline verifies the published runtime digest. The existing Wine 11 run
 - The embedded X11 renderer is not a Direct3D translation layer. WineD3D/OpenGL or DXVK/Vulkan must be integrated and validated separately.
 - VKD3D-Proton/Direct3D 12 has not been integrated or validated.
 - The Mali Vulkan driver and required extensions must be measured on the target phone. Turnip is not a generic Mali driver.
-- Audio routing, gamepad/joystick mapping, on-screen game controls, focus/window management, and complete process-tree shutdown are incomplete.
+- Audio routing, full XInput/DirectInput gamepad and analog-stick mapping, haptics, window focus management and complete process-tree shutdown are incomplete. The touch overlay only maps a few buttons to keyboard events.
 - Frame pacing, memory pressure, thermal behavior, and a real Windows game compatibility matrix have not been measured.
 
 The app keeps game launching experimental and requires runtime preflight. A successful APK build, Vulkan enumeration, or runtime command smoke test is not a successful game test.
