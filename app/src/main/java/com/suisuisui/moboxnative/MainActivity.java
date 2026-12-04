@@ -751,6 +751,11 @@ public final class MainActivity extends Activity {
     }
 
     private void showInstalledGames(ContainerConfig cfg) {
+        EngineStatus.Report report = EngineStatus.inspect(this);
+        if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_INTEGRATED) {
+            showLaunchBlockedDialog();
+            return;
+        }
         worker.execute(() -> {
             try {
                 List<GameLibraryManager.GameEntry> games = GameLibraryManager.list(this, cfg);
@@ -879,7 +884,8 @@ public final class MainActivity extends Activity {
                     while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
                     out.getFD().sync();
                 }
-                runOnUiThread(() -> launchGameDisplay(cfg, "games/selected-game.exe"));
+                String relativePath = "games/" + exe.getName();
+                runOnUiThread(() -> launchGameDisplay(cfg, relativePath));
             } catch (Exception error) {
                 runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Windows EXE import failed")
                     .setMessage(error.getMessage()).setPositiveButton("OK", null).show());
