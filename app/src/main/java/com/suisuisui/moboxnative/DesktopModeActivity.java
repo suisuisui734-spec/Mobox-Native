@@ -12,6 +12,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -30,6 +31,7 @@ public final class DesktopModeActivity extends Activity {
             new Thread(r, "Mobox-Desktop-Launch"));
     private final AtomicBoolean closing = new AtomicBoolean();
     private TextView status;
+    private LinearLayout keyboardPanel;
     private SurfaceView surface;
     private EmbeddedX11Display display;
     private volatile Process desktopProcess;
@@ -59,8 +61,17 @@ public final class DesktopModeActivity extends Activity {
         heading.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
         header.addView(heading, new LinearLayout.LayoutParams(0, -2, 1f));
 
+        Button keyboard = new Button(this);
+        keyboard.setText("KEYBOARD");
+        keyboard.setOnClickListener(v -> {
+            if (keyboardPanel != null) {
+                keyboardPanel.setVisibility(keyboardPanel.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+            }
+        });
+        header.addView(keyboard, new LinearLayout.LayoutParams(-2, -2));
+
         Button exit = new Button(this);
-        exit.setText("EXIT DESKTOP");
+        exit.setText("EXIT");
         exit.setOnClickListener(v -> finish());
         header.addView(exit, new LinearLayout.LayoutParams(-2, -2));
         root.addView(header, new LinearLayout.LayoutParams(-1, -2));
@@ -79,6 +90,9 @@ public final class DesktopModeActivity extends Activity {
         surface.setOnTouchListener(this::onDesktopTouch);
         desktopFrame.addView(surface, new FrameLayout.LayoutParams(-1, -1));
         root.addView(desktopFrame, new LinearLayout.LayoutParams(-1, 0, 1f));
+        keyboardPanel = createKeyboardPanel();
+        keyboardPanel.setVisibility(View.GONE);
+        root.addView(keyboardPanel, new LinearLayout.LayoutParams(-1, -2));
         setContentView(root);
 
         String containerId = getIntent().getStringExtra(EXTRA_CONTAINER_ID);
@@ -265,6 +279,58 @@ public final class DesktopModeActivity extends Activity {
         super.onResume();
         MoboxAudioSession current = audioSession;
         if (current != null) current.resume();
+    }
+
+    private LinearLayout createKeyboardPanel() {
+        HorizontalScrollView scroll = new HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(dp(6), dp(5), dp(6), dp(5));
+        addVirtualKey(row, "ESC", KeyEvent.KEYCODE_ESCAPE);
+        addVirtualKey(row, "TAB", KeyEvent.KEYCODE_TAB);
+        addVirtualKey(row, "CTRL", KeyEvent.KEYCODE_CTRL_LEFT);
+        addVirtualKey(row, "ALT", KeyEvent.KEYCODE_ALT_LEFT);
+        addVirtualKey(row, "SHIFT", KeyEvent.KEYCODE_SHIFT_LEFT);
+        addVirtualKey(row, "WIN", KeyEvent.KEYCODE_META_LEFT);
+        addVirtualKey(row, "ENTER", KeyEvent.KEYCODE_ENTER);
+        addVirtualKey(row, "BACK", KeyEvent.KEYCODE_DEL);
+        addVirtualKey(row, "SPACE", KeyEvent.KEYCODE_SPACE);
+        addVirtualKey(row, "←", KeyEvent.KEYCODE_DPAD_LEFT);
+        addVirtualKey(row, "↑", KeyEvent.KEYCODE_DPAD_UP);
+        addVirtualKey(row, "↓", KeyEvent.KEYCODE_DPAD_DOWN);
+        addVirtualKey(row, "→", KeyEvent.KEYCODE_DPAD_RIGHT);
+        scroll.addView(row);
+        LinearLayout holder = new LinearLayout(this);
+        holder.setOrientation(LinearLayout.VERTICAL);
+        holder.setBackgroundColor(0xFF172338);
+        holder.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
+        return holder;
+    }
+
+    private void addVirtualKey(LinearLayout parent, String label, int keyCode) {
+        Button key = new Button(this);
+        key.setText(label);
+        key.setTextSize(10);
+        key.setMinWidth(dp(46));
+        key.setMinHeight(dp(42));
+        key.setPadding(dp(6), 0, dp(6), 0);
+        key.setOnTouchListener((view, event) -> {
+            EmbeddedX11Display current = display;
+            if (current == null) return true;
+            if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                current.key(keyCode, 0, true);
+                return true;
+            }
+            if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
+                current.key(keyCode, 0, false);
+                return true;
+            }
+            return true;
+        });
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(42));
+        params.rightMargin = dp(4);
+        parent.addView(key, params);
     }
 
     private void fail(String message) {
