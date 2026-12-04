@@ -19,7 +19,7 @@
 #endif
 
 namespace {
-constexpr const char* kBuildId = "mobox-native-vulkan-diagnostics-1";
+constexpr const char* kBuildId = "mobox-native-diagnostics-audio-sockets-2";
 constexpr bool kWindowsLaunchImplemented = false;
 
 std::string versionString(uint32_t version) {
