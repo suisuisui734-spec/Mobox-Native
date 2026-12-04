@@ -25,6 +25,9 @@ The container model accepts only the `auto` graphics profile until a real backen
 ## Implemented in source
 
 - Native Android dashboard, runtime manager, container workspace lifecycle, complete Windows game-folder import (including nested data/DLL files), EXE selection, and container-sized X11 output.
+- Winlator-inspired container-first navigation: container list with run/context actions, game library and settings sections.
+- Container setup wizard with per-container display resolution, available renderer profile and Box64 preset; tabbed General, Graphics, Advanced and Games configuration pages.
+- Runtime smoke test is optional diagnostics in Settings; it is not a user-facing prerequisite for opening the game list. Android emulator instrumentation is not part of the CI workflow.
 - Online and bundled APK variants.
 - Runtime archive download/import, digest verification, bounded extraction, manifest and ELF checks.
 - Java PRoot argument-vector builder, Wine prefix initialization flow and Wine process supervisor.
