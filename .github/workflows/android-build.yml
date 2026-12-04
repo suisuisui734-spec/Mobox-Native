@@ -44,7 +44,7 @@ jobs:
             --output app/src/bundled/assets/mobox-native-full-arm64-wine11.tar.zst
           ACTUAL_SHA256="$(sha256sum app/src/bundled/assets/mobox-native-full-arm64-wine11.tar.zst | cut -d ' ' -f 1)"
           echo "Downloaded runtime SHA-256: $ACTUAL_SHA256"
-          EXPECTED_SHA256="5f368114a033800502fa39ba23f09e450faabcef93f863b6d441721307f14f1f"
+          EXPECTED_SHA256="5f368114a033800502fa39ba23f09f450faabcef93f863b6d441721307f14f1f"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
       - name: Run unit tests
         run: gradle --no-daemon :app:testOnlineDebugUnitTest :app:testBundledDebugUnitTest
