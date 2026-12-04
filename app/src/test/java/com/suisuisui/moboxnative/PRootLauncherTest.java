@@ -3,6 +3,7 @@ package com.suisuisui.moboxnative;
 import org.junit.Test;
 import java.io.File;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import static org.junit.Assert.*;
 
@@ -24,6 +25,23 @@ public class PRootLauncherTest {
         assertEquals("--",args.get(args.indexOf("/proc")+1));
     }
 
+    @Test public void addsExplicitBindMountsWithoutShellParsing() throws Exception {
+        File dir=java.nio.file.Files.createTempDirectory("proot-bind-test").toFile();
+        File binary=new File(dir,"proot");
+        assertTrue(binary.createNewFile());
+        assertTrue(binary.setExecutable(true));
+        File root=new File(dir,"guest");
+        File mounted=new File(dir,"wine rootfs");
+        assertTrue(root.mkdir());
+        assertTrue(mounted.mkdir());
+        List<String> args=PRootLauncher.buildCommand(binary,root,"/container",
+                Collections.singletonList(new PRootLauncher.BindMount(mounted,"/wine-rootfs")),
+                Collections.singletonList("/usr/bin/true"));
+        int bind=args.indexOf("-b",args.indexOf("/proc")+1);
+        assertTrue(bind>=0);
+        assertEquals(mounted.getCanonicalPath()+":/wine-rootfs",args.get(bind+1));
+    }
+
     @Test(expected=IllegalArgumentException.class)
     public void rejectsRelativeGuestWorkingDirectory() throws Exception {
         File dir=java.nio.file.Files.createTempDirectory("proot-test").toFile();
@@ -43,6 +61,6 @@ public class PRootLauncherTest {
         assertTrue(binary.setExecutable(true));
         File root=new File(dir,"guest");
         assertTrue(root.mkdir());
-        PRootLauncher.buildCommand(binary,root,"/",java.util.Collections.emptyList());
+        PRootLauncher.buildCommand(binary,root,"/",Collections.emptyList());
     }
 }
