@@ -838,7 +838,7 @@ public final class MainActivity extends Activity {
         start.addView(desktop, half2);
         addCard(containerArea, start, 12);
 
-        String[] tabs = {"GENERAL", "GRAPHICS", "ADVANCED", "GAMES"};
+        String[] tabs = {"GENERAL", "GRAPHICS", "WINE", "ADVANCED", "GAMES"};
         HorizontalScrollView tabScroll = new HorizontalScrollView(this);
         tabScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout tabBar = new LinearLayout(this);
@@ -882,6 +882,15 @@ public final class MainActivity extends Activity {
             graphics.addView(note, noteParams);
             addCard(containerArea, graphics, 10);
         } else if (containerSettingsTab == 2) {
+            LinearLayout wine = settingsGroup("Wine environment", "Runtime assignment and Windows prefix");
+            addSettingRow(wine, "Runtime", runtimeAssignmentLabel(cfg), () -> assignRuntimeToContainer(cfg));
+            String prefixState;
+            try { prefixState = WinePrefixManager.STATE_READY.equals(WinePrefixManager.getState(this, cfg)) ? "Initialized" : "Not initialized"; }
+            catch (Exception error) { prefixState = "Unavailable"; }
+            addSettingRow(wine, "Wine prefix", prefixState, () -> initializeWinePrefix(cfg));
+            addSettingRow(wine, "Open Wine desktop", "Start Explorer desktop session", () -> launchDesktopMode(cfg));
+            addCard(containerArea, wine, 10);
+        } else if (containerSettingsTab == 3) {
             LinearLayout advanced = settingsGroup("Performance and environment", "Box64 runtime preferences");
             addSettingRow(advanced, "Box64 preset", cfg.box64Preset, () -> showBox64PresetPicker(cfg));
             addSettingRow(advanced, "Environment variables", cfg.environmentMap().size() + " custom overrides", () -> showEnvironmentVariablesEditor(cfg));
@@ -893,6 +902,7 @@ public final class MainActivity extends Activity {
             addCard(containerArea, advanced, 10);
         } else {
             LinearLayout games = settingsGroup("Windows games", "Import and launch applications in this container");
+            addSettingRow(games, "Container file manager", "Browse container files and executables", () -> openContainerFileManager(cfg));
             addSettingRow(games, "Import game folder", "Copy a complete game directory", () -> selectWindowsGameFolder(cfg));
             addSettingRow(games, "Select Windows EXE", "Choose one executable", () -> selectWindowsGame(cfg));
             addSettingRow(games, "Installed games", "Browse this container's game list", () -> showInstalledGames(cfg));
@@ -1381,10 +1391,38 @@ public final class MainActivity extends Activity {
 
     private void launchGameDisplay(ContainerConfig cfg, String relativePath) {
         if (isFinishing() || relativePath == null) return;
-        Intent gameDisplay = new Intent(this, GameDisplayActivity.class);
-        gameDisplay.putExtra(GameDisplayActivity.EXTRA_CONTAINER_ID, cfg.id);
-        gameDisplay.putExtra(GameDisplayActivity.EXTRA_GAME_PATH, relativePath);
-        startActivity(gameDisplay);
+        ProgressDialog progress = new ProgressDialog(this);
+        progress.setTitle("Preparing Windows game");
+        progress.setMessage("Checking Wine 11 prefix…");
+        progress.setIndeterminate(true);
+        progress.setCancelable(false);
+        progress.show();
+        worker.execute(() -> {
+            try {
+                ContainerConfig current = ContainerManager.open(this, cfg.id);
+                if (!RuntimeBundle.RUNTIME_ID.equals(current.runtimeId)) {
+                    current = ContainerManager.assignFullRuntime(this, current);
+                }
+                if (!WinePrefixManager.STATE_READY.equals(WinePrefixManager.getState(this, current))) {
+                    runOnUiThread(() -> { if (progress.isShowing()) progress.setMessage("Initializing Wine 11 prefix…"); });
+                    WinePrefixManager.initialize(this, current);
+                }
+                Intent gameDisplay = new Intent(this, GameDisplayActivity.class);
+                gameDisplay.putExtra(GameDisplayActivity.EXTRA_CONTAINER_ID, current.id);
+                gameDisplay.putExtra(GameDisplayActivity.EXTRA_GAME_PATH, relativePath);
+                runOnUiThread(() -> {
+                    if (progress.isShowing()) progress.dismiss();
+                    if (!isFinishing()) startActivity(gameDisplay);
+                });
+            } catch (Exception error) {
+                String message = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
+                runOnUiThread(() -> {
+                    if (progress.isShowing()) progress.dismiss();
+                    if (!isFinishing()) new AlertDialog.Builder(this).setTitle("Game setup failed")
+                            .setMessage(message).setPositiveButton("OK", null).show();
+                });
+            }
+        });
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
