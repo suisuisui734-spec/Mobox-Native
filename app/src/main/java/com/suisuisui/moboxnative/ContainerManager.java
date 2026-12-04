@@ -26,7 +26,8 @@ public final class ContainerManager {
 
     public static synchronized ContainerConfig create(Context c,String name) throws Exception {
         String id=UUID.randomUUID().toString();
-        ContainerConfig cfg=new ContainerConfig(id,name,"","auto",1280,720);
+        String defaultRuntime=WineRuntimeManager.wine64(c)!=null?WineRuntimeManager.RUNTIME_ID:"";
+        ContainerConfig cfg=new ContainerConfig(id,name,defaultRuntime,"auto",1280,720);
         File dir=new File(root(c),id);
         if (!dir.mkdir()) throw new IllegalStateException("Cannot create container directory");
         boolean ok=false;
