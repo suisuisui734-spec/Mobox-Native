@@ -142,6 +142,8 @@ public final class WineProcessSupervisor {
         if (display != null) {
             env.put("DISPLAY", ":" + display.display);
             env.put("XAUTHORITY", "/tmp/mobox-x11/Xauthority");
+            env.put("MAGICDESK_X11_RUNTIME", "/tmp/mobox-x11");
+            env.put("MAGICDESK_X11_TMPDIR", "/tmp/mobox-x11");
             env.put("TMPDIR", "/tmp");
         }
         return builder.start();
