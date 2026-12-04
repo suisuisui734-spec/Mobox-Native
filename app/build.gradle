@@ -4,8 +4,8 @@ plugins {
 
 android {
     namespace 'com.suisuisui.moboxnative'
-    compileSdk 35
-    ndkVersion '27.2.12479018'
+    compileSdk 37
+    ndkVersion '27.3.13750724'
 
     buildFeatures {
         buildConfig true
@@ -25,7 +25,7 @@ android {
 
     defaultConfig {
         applicationId 'com.suisuisui.moboxnative'
-        minSdk 26
+        minSdk 34
         targetSdk 35
         versionCode 5
         versionName '0.5.0'
@@ -56,6 +56,7 @@ android {
 }
 
 dependencies {
+    implementation project(':x11-runtime')
     implementation 'org.apache.commons:commons-compress:1.28.0'
     implementation 'com.github.luben:zstd-jni:1.5.7-4@aar'
     testImplementation 'junit:junit:4.13.2'
