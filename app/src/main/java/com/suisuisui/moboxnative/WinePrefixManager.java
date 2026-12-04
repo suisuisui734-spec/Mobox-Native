@@ -71,6 +71,9 @@ public final class WinePrefixManager {
             throw new IllegalStateException("wineboot exited successfully but the prefix registry hives or Windows directory are incomplete; log: "
                     +log.getAbsolutePath()+"\n\nLast output:\n"+readLogTail(log));
 
+        // Install the selected bundled renderer while the prefix is initialized,
+        // but before recording it as ready for normal game launches.
+        GraphicsRuntimeManager.apply(context, config);
         markReadyForNativeInitializer(prefix);
     }
 

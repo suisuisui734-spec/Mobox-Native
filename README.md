@@ -4,7 +4,7 @@ Mobox-Native is an independent Android ARM64 Windows-compatibility environment. 
 
 ## Distribution model
 
-The target distribution is **one APK only**. The APK bundles System Core: Android-Bionic PRoot and Box64 host executables, plus an ARM64/glibc Linux guest rootfs. First launch extracts and validates the System Core locally. Wine 11 WoW64 is installed separately through Runtime Manager as a verified `.tar.zst` package, so the APK does not embed the multi-hundred-megabyte Wine payload.
+The target distribution is **one APK only**. The APK bundles System Core, Wine graphics DLL payloads (DXVK 2.7 and VKD3D-Proton 3.2), and WineD3D through the Wine runtime's built-in implementation. First launch extracts and validates the System Core locally. The Windows compatibility runtime—currently Wine 11 WoW64—is installed separately through Runtime Manager as a verified `.tar.zst` package. Therefore the only large runtime download required for the current configuration is Wine 11; DXVK/VKD3D do not need a separate download.
 
 The existing Wine 11 payload from release `v0.1.0` is reused as a verified CI input to make the separate Wine archive. Routine APK builds do not rebuild Wine 11:
 https://github.com/suisuisui734-spec/Mobox-Native/releases/tag/v0.1.0
@@ -29,7 +29,7 @@ The app includes container setup, per-container settings, Wine prefix initializa
 - A Wine prefix is marked ready only after `system.reg`, `user.reg`, `userdef.reg`, and `drive_c/windows` are present; stale readiness markers are rejected.
 - Device-side command smoke test attempting PRoot guest shell, Box64 `--version`, and Wine `--version`.
 - JNI Android-host Vulkan diagnostics (GPU identity, API/driver version, graphics-queue visibility, BC/ETC2/ASTC texture-compression features, swapchain, maintenance5, descriptor-indexing API/extension visibility, robustness2 and push-descriptor extension visibility. Descriptor-indexing feature bits are not yet queried). These are host-side observations, not guest Vulkan support certification.
-- Per-container WineD3D profile that applies built-in D3D8/9/10/11 and DXGI DLL overrides to the Wine process; Automatic leaves existing prefix DLL load order unchanged.
+- Per-container graphics selection: WineD3D (built into Wine 11), APK-bundled DXVK 2.7 for D3D9/10/11, VKD3D-Proton 3.2 for D3D12, or both. Native DLLs are installed into the container's Wine prefix with backup/restore handling; renderer use is gated by Android Vulkan host feature checks.
 - Android host EGL/OpenGL ES pbuffer probe (vendor, renderer and GLES version); this does not claim guest desktop OpenGL/GLX support.
 - Bounded process-tree termination for the PRoot game process and embedded X11 app_process session.
 - Embedded X11 server source integration from a pinned GPL-3.0 source submodule.
@@ -52,7 +52,7 @@ The launcher checks that the packaged runtime files are present and executable b
 
 ## Build
 
-The `.github/workflows/build-full-runtime.yml` pipeline builds pinned Android PRoot, Android/Bionic Box64, the ARM64/glibc guest rootfs and the standalone Wine 11 package input. It stages the host executables under `jniLibs/arm64-v8a`, embeds the System Core asset, runs unit tests and emits **one debug APK artifact**. After the PR is merged, a successful build on `main` publishes Wine 11 as a separate immutable release asset and writes its URL, exact size and SHA-256 to `runtime-catalog.json`. A manual workflow dispatch on `main` can also run the publisher.
+The `.github/workflows/build-full-runtime.yml` pipeline builds pinned Android PRoot, Android/Bionic Box64, the ARM64/glibc guest rootfs and the standalone Wine 11 package input. It also downloads and SHA-256 verifies the pinned upstream DXVK 2.7 and VKD3D-Proton 3.2 release archives, packages their Windows DLLs and license files, and stages the resulting graphics asset into the APK. It stages the host executables under `jniLibs/arm64-v8a`, embeds the System Core asset, runs unit tests and emits **one debug APK artifact**. After the PR is merged, a successful build on `main` publishes Wine 11 as a separate immutable release asset and writes its URL, exact size and SHA-256 to `runtime-catalog.json`. A manual workflow dispatch on `main` can also run the publisher.
 
 Until that release catalog entry exists, Runtime Manager must show Wine 11 as unavailable. The catalog is intentionally empty by default.
 

@@ -163,9 +163,10 @@ public final class GraphicsCompatibility {
                     .append(probe);
         }
 
-        String guestStatus = "Guest graphics status: the current runtime does not yet provide a verified "
-                + "x86_64 Vulkan-to-Android Mali bridge. DXVK and VKD3D therefore remain unavailable even "
-                + "when host Vulkan is visible. The host OpenGL ES probe also does not prove guest GLX support.";
+        String guestStatus = "DXVK 2.7 and VKD3D-Proton 3.2 Windows DLL payloads are bundled with the APK. "
+                + "The feature flags above are Android-host compatibility gates only; they do not certify the "
+                + "Box64 guest-to-Mali Vulkan path or any Windows game. WineD3D remains the fallback and uses "
+                + "Wine's built-in OpenGL path. The host OpenGL ES probe does not prove guest GLX support.";
         String detail = vulkanDetail + " Host GLES probe: " + gles.detail + " " + guestStatus;
         return new Report(declared, enumerated, level, version, hostApi,
                 dxvk27Floor, dxvk3Floor, vkd3dMarkers, probe, gles, detail);

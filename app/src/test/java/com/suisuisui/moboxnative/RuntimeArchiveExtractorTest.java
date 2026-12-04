@@ -78,4 +78,51 @@ public class RuntimeArchiveExtractorTest {
         try { RuntimeArchiveExtractor.extractTar(tar(temp,"bad.tar","../escape","x"),new File(temp,"root")); fail(); }
         catch(IOException expected) { assertFalse(new File(temp,"escape").exists()); }
     }
+
+    private File tarWithSymlink(File dir,String name,String linkPath,String linkTarget,
+                                String filePath,String value) throws Exception {
+        File f=new File(dir,name);
+        try(TarArchiveOutputStream out=new TarArchiveOutputStream(new FileOutputStream(f))) {
+            TarArchiveEntry link=new TarArchiveEntry(linkPath, org.apache.commons.compress.archivers.tar.TarConstants.LF_SYMLINK);
+            link.setLinkName(linkTarget);
+            out.putArchiveEntry(link);
+            out.closeArchiveEntry();
+            byte[] data=value.getBytes("UTF-8");
+            TarArchiveEntry file=new TarArchiveEntry(filePath);
+            file.setSize(data.length);
+            file.setMode(0644);
+            out.putArchiveEntry(file);
+            out.write(data);
+            out.closeArchiveEntry();
+            out.finish();
+        }
+        return f;
+    }
+
+    @Test public void convertsAbsoluteGuestSymlinkToSafeRelativeLink() throws Exception {
+        File temp=Files.createTempDirectory("mobox-tar-absolute-link").toFile();
+        File archive=tarWithSymlink(temp,"absolute-link.tar","var","/usr/var",
+                "var/cache/status","ready");
+        File root=RuntimeArchiveExtractor.extractTar(archive,new File(temp,"root"));
+        assertTrue(Files.isSymbolicLink(new File(root,"var").toPath()));
+        assertEquals("ready",new String(Files.readAllBytes(
+                new File(root,"var/cache/status").toPath()),"UTF-8"));
+        Path stored=Files.readSymbolicLink(new File(root,"var").toPath());
+        assertFalse("The stored link must not point at the Android host root",stored.isAbsolute());
+    }
+
+    @Test public void rejectsAbsoluteGuestSymlinkThatEscapesRootAndCleansStaging() throws Exception {
+        File temp=Files.createTempDirectory("mobox-tar-bad-link").toFile();
+        File archive=tarWithSymlink(temp,"escape-link.tar","var","../../../../outside",
+                "var/cache/status","bad");
+        File target=new File(temp,"root");
+        try {
+            RuntimeArchiveExtractor.extractTar(archive,target);
+            fail("Expected an escaping symbolic link to be rejected");
+        } catch(IOException expected) {
+            assertTrue(expected.getMessage().contains("var"));
+            assertFalse(target.exists());
+            assertFalse(new File(temp,"root.staging").exists());
+        }
+    }
 }

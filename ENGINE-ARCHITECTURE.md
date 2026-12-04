@@ -28,7 +28,7 @@ There are two different graphics problems:
 - X11 output rendering: drawing the guest X server's screen into an Android Surface.
 - Windows game graphics translation: translating Direct3D calls made by Wine applications into Android-compatible OpenGL/Vulkan operations.
 
-The JNI Vulkan diagnostic enumerates the Android physical device and a few device properties. It does not install a GPU driver, translate Direct3D, or prove DXVK works. WineD3D/OpenGL or DXVK/Vulkan must be integrated and tested against the actual Mali driver. VKD3D-Proton is a separate Direct3D 12 requirement. Turnip is not a generic driver for Mali GPUs.
+The JNI Vulkan diagnostic enumerates the Android physical device and selected feature properties. WineD3D is supplied by the Wine 11 runtime. DXVK 2.7 (D3D9/10/11) and VKD3D-Proton 3.2 (D3D12) Windows DLL payloads are bundled in the APK and installed into each selected Wine prefix. The app gates their use on the host Vulkan API/extension checks, but this does not prove the x86_64 Box64 guest can render correctly through the phone's Mali driver. End-to-end graphics and game compatibility still require physical-device testing. Turnip is not a generic driver for Mali GPUs.
 
 ## Runtime package boundaries
 

@@ -43,6 +43,22 @@ public final class RuntimeManager {
         File dir=versionDir(context,entry);
         if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("Cannot create runtime directory");
         File part=new File(dir,"package.part"), ready=new File(dir,"package.verified");
+        // Reuse a previously downloaded package after extraction failure, but only
+        // after checking its exact catalogued length and SHA-256 again.
+        if (ready.isFile() && ready.length()==entry.sizeBytes) {
+            MessageDigest cachedDigest=MessageDigest.getInstance("SHA-256");
+            try (InputStream cached=new FileInputStream(ready)) {
+                byte[] buffer=new byte[65536]; int n;
+                while ((n=cached.read(buffer))!=-1) cachedDigest.update(buffer,0,n);
+            }
+            if (toHex(cachedDigest.digest()).equals(entry.sha256)) {
+                if (progress!=null) progress.onProgress(entry.sizeBytes,entry.sizeBytes);
+                return ready;
+            }
+            if (!ready.delete()) throw new IllegalStateException("Cannot remove an invalid cached runtime archive");
+        } else if (ready.exists() && !ready.delete()) {
+            throw new IllegalStateException("Cannot remove an incomplete cached runtime archive");
+        }
         URL current=entry.downloadUrl;
         HttpURLConnection c=null;
         try {

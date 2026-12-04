@@ -191,6 +191,12 @@ public final class WineProcessSupervisor {
                 && !"/container".equals(guestWorkingDirectory)) {
             throw new SecurityException("Guest working directory must stay inside the selected container");
         }
+        // wineboot creates the prefix itself; renderer DLLs are applied after that
+        // step and checked again before any normal Windows application launch.
+        if (wineArguments != null && !wineArguments.isEmpty()
+                && !"wineboot".equals(wineArguments.get(0))) {
+            GraphicsRuntimeManager.apply(context, container);
+        }
         List<String> command=PRootLauncher.buildCommand(bundle.proot(),bundle.linuxRoot(),
                 guestWorkingDirectory,binds,buildGuestCommand(wineArguments));
 
