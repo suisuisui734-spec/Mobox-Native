@@ -30,15 +30,17 @@ public final class WinePrefixManager {
     /** Runs Box64 -> Wine 11 -> wineboot -u and verifies the registry hive before marking ready. */
     public static synchronized void initialize(Context context,ContainerConfig config) throws Exception {
         if(config==null) throw new IllegalArgumentException("Container is required");
-        if(!RuntimeBundle.RUNTIME_ID.equals(config.runtimeId))
-            throw new IllegalStateException("Assign the verified Wine 11 runtime before initializing a prefix");
+        if(!RuntimeBundle.RUNTIME_ID.equals(config.runtimeId)) {
+            ContainerConfig current = ContainerManager.open(context, config.id);
+            config = ContainerManager.assignFullRuntime(context, current);
+        }
         File prefix=prefixDirectory(context,config);
         if(STATE_READY.equals(getState(context,config))) return;
 
         RuntimeBundle bundle=RuntimeBundle.find(context);
         if(bundle==null || !bundle.proot().canExecute() || !bundle.box64().canExecute()
-                || !bundle.wine64().isFile())
-            throw new IllegalStateException("Verified PRoot, Box64 and Wine 11 runtime files are required");
+                || !bundle.wine64().isFile() || !bundle.wineboot().isFile())
+            throw new IllegalStateException("Verified PRoot, Box64, Wine 11 and its wineboot launcher are required");
 
         File logs=new File(prefix.getParentFile(),"logs");
         if(!logs.isDirectory() && !logs.mkdirs())
@@ -61,11 +63,31 @@ public final class WinePrefixManager {
         }
         if(process.exitValue()!=0)
             throw new IllegalStateException("wineboot exited with code "+process.exitValue()
-                    +"; log: "+log.getAbsolutePath());
+                    +"; log: "+log.getAbsolutePath()+"\n\nLast output:\n"+readLogTail(log));
         if(!new File(prefix,"system.reg").isFile())
-            throw new IllegalStateException("wineboot finished without creating system.reg; log: "+log.getAbsolutePath());
+            throw new IllegalStateException("wineboot finished without creating system.reg; log: "
+                    +log.getAbsolutePath()+"\n\nLast output:\n"+readLogTail(log));
 
         markReadyForNativeInitializer(prefix);
+    }
+
+    private static String readLogTail(File log) {
+        if (!log.isFile()) return "No log file was created.";
+        java.util.ArrayDeque<String> tail = new java.util.ArrayDeque<>();
+        int characters = 0;
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.FileReader(log))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                tail.addLast(line);
+                characters += line.length();
+                while (tail.size() > 45 || characters > 6000) {
+                    characters -= tail.removeFirst().length();
+                }
+            }
+        } catch (java.io.IOException error) {
+            return "Could not read log: " + error.getMessage();
+        }
+        return tail.isEmpty() ? "wineboot produced no output." : String.join("\n", tail);
     }
 
     static void markReadyForNativeInitializer(File prefix) throws Exception {

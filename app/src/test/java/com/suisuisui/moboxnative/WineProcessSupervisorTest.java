@@ -36,6 +36,22 @@ public class WineProcessSupervisorTest {
         assertEquals("2003", environment.get("MESA_EXTENSION_MAX_YEAR"));
     }
 
+    @Test public void winebootUsesItsDedicatedWineCommandAlias() {
+        List<String> command = WineProcessSupervisor.buildGuestCommand(
+                java.util.Arrays.asList("wineboot", "-u"));
+        assertEquals("/usr/local/bin/box64", command.get(0));
+        assertEquals("/wine-rootfs/usr/lib/wine/wine64", command.get(1));
+        assertEquals("/wine-rootfs/usr/lib/wine/x86_64-windows/wineboot.exe", command.get(2));
+        assertEquals("-u", command.get(3));
+    }
+
+    @Test public void normalWineLaunchStillUsesWine64Loader() {
+        List<String> command = WineProcessSupervisor.buildGuestCommand(
+                java.util.Collections.singletonList("/container/games/game.exe"));
+        assertEquals("/wine-rootfs/usr/lib/wine/wine64", command.get(1));
+        assertEquals("/container/games/game.exe", command.get(2));
+    }
+
     @Test public void gameRunsFromItsInstallDirectory() {
         assertEquals("/container/games/Example",
                 WineProcessSupervisor.guestWorkingDirectoryFor("games/Example/game.exe"));

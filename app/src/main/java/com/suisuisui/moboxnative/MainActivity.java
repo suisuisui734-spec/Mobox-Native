@@ -441,6 +441,14 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private String runtimeAssignmentLabel(ContainerConfig cfg) {
+        boolean installed = RuntimeBundle.find(this) != null;
+        if (!installed) return "Wine 11 package not detected";
+        if (RuntimeBundle.RUNTIME_ID.equals(cfg.runtimeId)) return "Wine 11 linked";
+        if (cfg.runtimeId == null || cfg.runtimeId.isEmpty()) return "Wine 11 ready, not linked";
+        return "Legacy runtime ID — repair required";
+    }
+
     private static String formatMegabytes(long bytes) {
         return String.format(java.util.Locale.ROOT, "%.1f", bytes / (1024.0 * 1024.0));
     }
@@ -570,11 +578,11 @@ public final class MainActivity extends Activity {
         TextView details = text("Name: " + cfg.name + "\nResolution: " + cfg.width + " × " + cfg.height
             + "\nGraphics renderer: " + ("software".equals(cfg.graphicsBackend) ? "Software fallback" : "Automatic (Vulkan when available)")
             + "\nBox64 preset: " + cfg.box64Preset
-            + "\nCustom variables: " + cfg.environmentMap().size()
-            + "\nRuntime: " + ((cfg.runtimeId == null || cfg.runtimeId.isEmpty())
-                ? "Not assigned" : "Wine 11")
-            + "\nPrefix: " + ((cfg.runtimeId == null || cfg.runtimeId.isEmpty())
-                ? "Runtime not assigned" : "Check prefix status"), 14, false);
+            + "\nEnvironment: " + ContainerConfig.defaultEnvironmentMap(cfg.box64Preset).size()
+                + " preset defaults + " + cfg.environmentMap().size() + " overrides"
+            + "\nRuntime: " + runtimeAssignmentLabel(cfg)
+            + "\nPrefix: " + (RuntimeBundle.RUNTIME_ID.equals(cfg.runtimeId)
+                ? "Check prefix status" : "Runtime assignment needs repair"), 14, false);
         panel.addView(details);
         TextView hint = muted("Choose an action below.", 12);
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
@@ -582,11 +590,13 @@ public final class MainActivity extends Activity {
         hp.bottomMargin = dp(6);
         panel.addView(hint, hp);
 
-        panel.addView(button("ASSIGN FULL RUNTIME", () -> worker.execute(() -> {
+        panel.addView(button("VERIFY / REPAIR WINE 11 ASSIGNMENT", () -> worker.execute(() -> {
             try {
-                ContainerManager.assignFullRuntime(this, cfg);
+                ContainerConfig current = ContainerManager.open(this, cfg.id);
+                ContainerManager.assignFullRuntime(this, current);
                 runOnUiThread(() -> {
-                    Toast.makeText(this, "Runtime assigned to " + cfg.name, Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Verified Wine 11 runtime linked to " + cfg.name,
+                            Toast.LENGTH_LONG).show();
                     refreshContainers();
                 });
             } catch (Exception ex) {
@@ -774,8 +784,9 @@ public final class MainActivity extends Activity {
         input.setGravity(Gravity.TOP | Gravity.START);
         input.setMinLines(5);
         input.setMaxLines(10);
-        input.setText(cfg.environmentVariables);
-        input.setHint("MESA_EXTENSION_MAX_YEAR=2003\nDXVK_HUD=fps");
+        input.setText(ContainerConfig.environmentEditorText(
+                cfg.box64Preset, cfg.environmentVariables));
+        input.setHint("Add or change KEY=VALUE entries here");
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         ScrollView scroll = new ScrollView(this);
@@ -783,15 +794,18 @@ public final class MainActivity extends Activity {
         scroll.addView(input);
         new AlertDialog.Builder(this)
             .setTitle("Environment variables")
-            .setMessage("One KEY=VALUE per line. Launcher-managed paths are protected.")
+            .setMessage("Box64 preset defaults are filled automatically. Change a value to save it as a custom override. Launcher-managed paths are protected.")
             .setView(scroll)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save", (dialog, which) -> {
                 try {
-                    ContainerConfig updated = cfg.withEnvironmentVariables(input.getText().toString());
+                    String editorValues = input.getText().toString();
                     worker.execute(() -> {
                         try {
-                            ContainerManager.update(this, updated);
+                            ContainerConfig current = ContainerManager.open(this, cfg.id);
+                            String overrides = ContainerConfig.customOverridesFromEnvironmentEditor(
+                                    editorValues, current.box64Preset);
+                            ContainerManager.update(this, current.withEnvironmentVariables(overrides));
                             runOnUiThread(() -> {
                                 Toast.makeText(this, "Environment variables saved",
                                         Toast.LENGTH_SHORT).show();

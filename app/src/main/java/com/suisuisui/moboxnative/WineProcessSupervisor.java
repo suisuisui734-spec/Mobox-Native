@@ -35,11 +35,16 @@ public final class WineProcessSupervisor {
     static List<String> buildGuestCommand(List<String> wineArguments) {
         if(wineArguments==null || wineArguments.isEmpty())
             throw new IllegalArgumentException("Wine program arguments are required");
-        List<String> command=new ArrayList<>(Arrays.asList(
+        boolean wineboot = "wineboot".equals(wineArguments.get(0));
+        List<String> command = new ArrayList<>(Arrays.asList(
                 "/usr/local/bin/box64",
                 "/wine-rootfs/usr/lib/wine/wine64"));
-        for(String arg:wineArguments) {
-            if(arg==null || arg.isEmpty() || arg.indexOf('\0')>=0)
+        if (wineboot) {
+            command.add("/wine-rootfs/usr/lib/wine/x86_64-windows/wineboot.exe");
+        }
+        for (int i = wineboot ? 1 : 0; i < wineArguments.size(); i++) {
+            String arg = wineArguments.get(i);
+            if (arg == null || arg.isEmpty() || arg.indexOf('\0') >= 0)
                 throw new IllegalArgumentException("Invalid Wine argument");
             command.add(arg);
         }

@@ -65,6 +65,31 @@ public class ContainerConfigTest {
         assertTrue(migrated.environmentVariables.isEmpty());
     }
 
+    @Test public void environmentEditorShowsPresetDefaultsAndSavedOverrides() {
+        ContainerConfig config = new ContainerConfig(ID, "Game", "", "auto", 1280, 720)
+                .withBox64Preset(Box64PresetConfig.PERFORMANCE)
+                .withEnvironmentVariables("DXVK_HUD=fps");
+        String editor = ContainerConfig.environmentEditorText(
+                config.box64Preset, config.environmentVariables);
+        assertTrue(editor.contains("BOX64_DYNAREC=1"));
+        assertTrue(editor.contains("BOX64_DYNAREC_FORWARD=512"));
+        assertTrue(editor.contains("WINEDEBUG=-all"));
+        assertTrue(editor.contains("DXVK_HUD=fps"));
+    }
+
+    @Test public void environmentEditorStoresOnlyChangesToPresetDefaults() {
+        String raw = ContainerConfig.environmentEditorText(Box64PresetConfig.PERFORMANCE, "")
+                .replace("BOX64_DYNAREC_FORWARD=512", "BOX64_DYNAREC_FORWARD=128")
+                + "\nDXVK_HUD=fps";
+        String overrides = ContainerConfig.customOverridesFromEnvironmentEditor(
+                raw, Box64PresetConfig.PERFORMANCE);
+        assertFalse(overrides.contains("WINEDEBUG=-all"));
+        assertFalse(overrides.contains("BOX64_LOG=0"));
+        assertFalse(overrides.contains("BOX64_DYNAREC=1"));
+        assertTrue(overrides.contains("BOX64_DYNAREC_FORWARD=128"));
+        assertTrue(overrides.contains("DXVK_HUD=fps"));
+    }
+
     @Test public void rejectsReservedLauncherVariables() {
         try {
             new ContainerConfig(ID, "Game", "", "auto", 1280, 720)

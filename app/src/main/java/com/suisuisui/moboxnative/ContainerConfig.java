@@ -87,13 +87,54 @@ public final class ContainerConfig {
 
     /** Parsed custom environment overrides. Core launcher paths remain app-managed. */
     public Map<String, String> environmentMap() {
-        if (environmentVariables.isEmpty()) return Collections.emptyMap();
+        return parseEnvironmentMap(environmentVariables);
+    }
+
+    /** Values shown in the editor: runtime defaults plus saved per-container overrides. */
+    static Map<String, String> defaultEnvironmentMap(String box64Preset) {
+        Map<String, String> defaults = new LinkedHashMap<>();
+        defaults.put("WINEDEBUG", "-all");
+        defaults.put("BOX64_LOG", "0");
+        defaults.putAll(Box64PresetConfig.environmentFor(box64Preset));
+        return Collections.unmodifiableMap(defaults);
+    }
+
+    static String environmentEditorText(String box64Preset, String customRaw) {
+        Map<String, String> effective = new LinkedHashMap<>(defaultEnvironmentMap(box64Preset));
+        effective.putAll(parseEnvironmentMap(normalizeEnvironmentVariables(customRaw)));
+        return serializeEnvironmentMap(effective);
+    }
+
+    /** Persist only values that differ from the selected preset's automatic defaults. */
+    static String customOverridesFromEnvironmentEditor(String raw, String box64Preset) {
+        Map<String, String> entered = parseEnvironmentMap(normalizeEnvironmentVariables(raw));
+        Map<String, String> defaults = defaultEnvironmentMap(box64Preset);
+        Map<String, String> overrides = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : entered.entrySet()) {
+            if (!entry.getValue().equals(defaults.get(entry.getKey()))) {
+                overrides.put(entry.getKey(), entry.getValue());
+            }
+        }
+        return serializeEnvironmentMap(overrides);
+    }
+
+    private static Map<String, String> parseEnvironmentMap(String normalized) {
+        if (normalized == null || normalized.isEmpty()) return Collections.emptyMap();
         Map<String, String> values = new LinkedHashMap<>();
-        for (String line : environmentVariables.split("\\n")) {
+        for (String line : normalized.split("\\n")) {
             int separator = line.indexOf('=');
             values.put(line.substring(0, separator), line.substring(separator + 1));
         }
         return Collections.unmodifiableMap(values);
+    }
+
+    private static String serializeEnvironmentMap(Map<String, String> values) {
+        StringBuilder result = new StringBuilder();
+        for (Map.Entry<String, String> entry : values.entrySet()) {
+            if (result.length() > 0) result.append('\n');
+            result.append(entry.getKey()).append('=').append(entry.getValue());
+        }
+        return result.toString();
     }
 
     static String normalizeEnvironmentVariables(String raw) {

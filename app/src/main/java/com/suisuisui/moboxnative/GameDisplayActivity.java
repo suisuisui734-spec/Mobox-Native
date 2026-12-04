@@ -85,6 +85,11 @@ public final class GameDisplayActivity extends Activity {
         worker.execute(() -> {
             try {
                 ContainerConfig selected = ContainerManager.open(this, containerId);
+                // Older app builds could leave a non-empty but incompatible runtime ID.
+                // Re-link the container to the installed, verified composite Wine 11 runtime.
+                if (!RuntimeBundle.RUNTIME_ID.equals(selected.runtimeId)) {
+                    selected = ContainerManager.assignFullRuntime(this, selected);
+                }
                 File rootDirectory = new File(new File(getFilesDir(), "containers"), selected.id)
                         .getCanonicalFile();
                 File selectedGame = new File(rootDirectory, relativePath).getCanonicalFile();
@@ -97,7 +102,8 @@ public final class GameDisplayActivity extends Activity {
                     throw new IllegalStateException("Cannot create game log directory.");
                 }
                 EmbeddedKeyboardData.ensure(this);
-                main.post(() -> prepareDisplay(selected, selectedGame, logs));
+                ContainerConfig launchConfig = selected;
+                main.post(() -> prepareDisplay(launchConfig, selectedGame, logs));
             } catch (Exception error) {
                 main.post(() -> failAndClose(useful(error)));
             }
