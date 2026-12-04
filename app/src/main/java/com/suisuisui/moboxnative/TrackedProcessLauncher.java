@@ -29,7 +29,7 @@ final class TrackedProcessLauncher {
             Set<Integer> before = readChildPids(android.os.Process.myPid());
             List<String> expectedCommand = new ArrayList<>(builder.command());
             Process process = builder.start();
-            Set<Integer> after = readChildPids(Process.myPid());
+            Set<Integer> after = readChildPids(android.os.Process.myPid());
             after.removeAll(before);
             int pid = findMatchingPid(after, expectedCommand);
             if (pid > 1) {
