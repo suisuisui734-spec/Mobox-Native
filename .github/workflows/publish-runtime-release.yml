@@ -1,0 +1,112 @@
+name: Publish verified Mobox Native runtime release
+
+on:
+  workflow_run:
+    workflows: ["Assemble complete Mobox Native runtime"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download runtime artifact from successful build
+        uses: actions/download-artifact@v4
+        with:
+          name: mobox-native-full-arm64-wine11
+          path: dist
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify archive, checksum and license bundle
+        id: verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y zstd jq
+          archive=dist/mobox-native-full-arm64-wine11.tar.zst
+          checksum="$archive.sha256"
+          test -s "$archive"
+          test -s "$checksum"
+          (cd dist && sha256sum -c "$(basename "$checksum")")
+          zstd -t "$archive"
+          manifest="$(tar --zstd -xOf "$archive" manifest.json)"
+          version="$(jq -er '.runtime_version' <<<"$manifest")"
+          runtime_id="$(jq -er '.runtime_id' <<<"$manifest")"
+          abi="$(jq -er '.target_abi' <<<"$manifest")"
+          test "$runtime_id" = "mobox-native-full"
+          test "$abi" = "arm64-v8a"
+          tar --zstd -tf "$archive" | grep -q '^LICENSES/PROOT-COPYING$'
+          tar --zstd -tf "$archive" | grep -q '^LICENSES/TALLOC-COPYING$'
+          tar --zstd -tf "$archive" | grep -q '^LICENSES/BOX64-LICENSE$'
+          tar --zstd -tf "$archive" | grep -Eq '^LICENSES/WINE-(COPYING|LICENSE)$'
+          sha="$(awk '{print $1}' "$checksum")"
+          size="$(stat -c '%s' "$archive")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+          echo "size_bytes=$size" >> "$GITHUB_OUTPUT"
+
+      - name: Create immutable versioned release and upload runtime
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: v${{ steps.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              dist/mobox-native-full-arm64-wine11.tar.zst \
+              dist/mobox-native-full-arm64-wine11.tar.zst.sha256 \
+              --title "Mobox Native runtime $TAG" \
+              --target "${{ github.event.workflow_run.head_sha }}" \
+              --notes "Verified composite runtime package for arm64-v8a: Android PRoot, Box64 ARM64 glibc and Wine 11 WoW64 x86_64. Direct upstream license notices are bundled under LICENSES; Ubuntu package copyright notices remain under each guest rootfs usr/share/doc directory. This is a component runtime package; physical-device game compatibility is not implied."
+          else
+            gh release upload "$TAG" \
+              dist/mobox-native-full-arm64-wine11.tar.zst \
+              dist/mobox-native-full-arm64-wine11.tar.zst.sha256 \
+              --clobber
+          fi
+
+      - name: Publish exact runtime metadata to runtime-catalog.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.verify.outputs.version }}
+          SHA256: ${{ steps.verify.outputs.sha256 }}
+          SIZE_BYTES: ${{ steps.verify.outputs.size_bytes }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/mobox-native-full-arm64-wine11.tar.zst"
+          jq -n \
+            --arg version "$VERSION" \
+            --arg sha "$SHA256" \
+            --arg url "$url" \
+            --argjson size "$SIZE_BYTES" \
+            '{
+              schema_version: 1,
+              runtimes: [{
+                id: "mobox-native-full",
+                version: $version,
+                name: "Mobox Native — Wine 11 + Box64 + PRoot",
+                abi: "arm64-v8a",
+                url: $url,
+                sha256: $sha,
+                size_bytes: $size,
+                archive_format: "tar.zst"
+              }]
+            }' > runtime-catalog.json
+          current_sha="$(gh api "repos/${GITHUB_REPOSITORY}/contents/runtime-catalog.json" --jq .sha)"
+          gh api "repos/${GITHUB_REPOSITORY}/contents/runtime-catalog.json" \
+            --method PUT \
+            -f message="Publish verified runtime catalog $VERSION" \
+            -f branch=main \
+            -f sha="$current_sha" \
+            -f content="$(base64 -w0 runtime-catalog.json)"
