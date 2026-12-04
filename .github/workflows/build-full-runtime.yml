@@ -1,4 +1,4 @@
-name: Build single Mobox Native APK + modular Wine runtime
+name: Build single Mobox Native APK using existing Wine 11 runtime
 
 on:
   workflow_dispatch:
@@ -104,34 +104,49 @@ jobs:
           compression-level: 0
 
   wine:
-    name: Build Wine 11 WoW64 x86_64 rootfs
-    runs-on: ubuntu-24.04
-    timeout-minutes: 240
+    name: Reuse existing Wine 11 runtime from v0.1.0 bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-        with:
-          path: project
-      - uses: actions/checkout@v4
-        with:
-          repository: wine-mirror/wine
-          ref: db11d0fe6a169c457e23d007e20404643d067aa8
-          path: upstream/wine
-      - name: Install Wine build dependencies
+      - name: Install archive tools
+        run: sudo apt-get update && sudo apt-get install -y zstd binutils jq
+      - name: Download and verify the already-published composite runtime
+        env:
+          BUNDLE_URL: https://github.com/${{ github.repository }}/releases/download/v0.1.0/mobox-native-full-arm64-wine11.tar.zst
+          EXPECTED_SIZE: "745447674"
+          EXPECTED_SHA256: 5f368114a033800502fa39ba23f09f450faabcef93f863b6d441721307f14f1f
         run: |
-          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
-          sudo apt-get update
-          sudo apt-get build-dep -y wine
-          sudo apt-get install -y debootstrap zstd libunwind8 libunwind-dev gcc-mingw-w64-i686 gcc-mingw-w64-x86-64 g++-mingw-w64-i686 g++-mingw-w64-x86-64
-      - name: Build and package Wine 11
+          set -euo pipefail
+          mkdir -p dist/source dist/components/wine work
+          curl --fail --location --retry 3 --retry-all-errors "$BUNDLE_URL" -o dist/source/full-runtime.tar.zst
+          test "$(stat -c '%s' dist/source/full-runtime.tar.zst)" = "$EXPECTED_SIZE"
+          echo "$EXPECTED_SHA256  dist/source/full-runtime.tar.zst" | sha256sum --check -
+      - name: Extract only the existing Wine 11 guest rootfs
         run: |
-          cd project
-          sudo env BUILD_JOBS=2 ./scripts/build-wine11-wow64.sh ../upstream/wine ../dist/wine-rootfs ../dist/mobox-wine11-wow64-x86_64.tar.zst
+          set -euo pipefail
+          mkdir -p work/full-runtime
+          tar --zstd -xf dist/source/full-runtime.tar.zst -C work/full-runtime wine-rootfs
+          ROOT="work/full-runtime/wine-rootfs"
+          test -x "$ROOT/usr/lib/wine/wine64"
+          test -s "$ROOT/mobox-runtime.json"
+          jq -e '.schema_version == 1 and .runtime_id == "wine11-wow64" and .runtime_version == "11.0" and .target_abi == "arm64-v8a"' "$ROOT/mobox-runtime.json" >/dev/null
+          readelf -h "$ROOT/usr/lib/wine/wine64" | grep -Eiq 'Machine:.*(Advanced Micro Devices X86-64|x86-64)'
+      - name: Repackage Wine 11 as a standalone installable runtime
+        run: |
+          set -euo pipefail
+          tar --zstd --hard-dereference --numeric-owner --owner=0 --group=0 \
+            -cf dist/components/wine/mobox-wine11-wow64-x86_64.tar.zst \
+            -C work/full-runtime/wine-rootfs .
+          sha256sum dist/components/wine/mobox-wine11-wow64-x86_64.tar.zst \
+            | tee dist/components/wine/mobox-wine11-wow64-x86_64.tar.zst.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: component-wine11-wow64-x86_64
-          path: dist/mobox-wine11-wow64-x86_64.tar.zst
+          path: |
+            dist/components/wine/mobox-wine11-wow64-x86_64.tar.zst
+            dist/components/wine/mobox-wine11-wow64-x86_64.tar.zst.sha256
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
           compression-level: 0
 
   assemble:
