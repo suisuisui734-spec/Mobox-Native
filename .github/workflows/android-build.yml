@@ -87,6 +87,8 @@ jobs:
         run: gradle --no-daemon :app:testOnlineDebugUnitTest :app:testBundledDebugUnitTest
       - name: Build online and bundled debug APKs
         run: gradle --no-daemon :app:assembleOnlineDebug :app:assembleBundledDebug
+      - name: Build bundled Android instrumentation test APK
+        run: gradle --no-daemon :app:assembleBundledDebugAndroidTest
       - name: Prepare release files and checksums
         shell: bash
         run: |
@@ -123,6 +125,12 @@ jobs:
           name: mobox-native-bundled-debug
           path: app/build/outputs/apk/bundled/debug/*.apk
           if-no-files-found: error
+      - name: Upload bundled instrumentation test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobox-native-bundled-instrumentation
+          path: app/build/outputs/apk/androidTest/bundled/debug/*.apk
+          if-no-files-found: error
       - name: Upload release files
         uses: actions/upload-artifact@v4
         with:
@@ -130,6 +138,51 @@ jobs:
           path: release-assets/*
           if-no-files-found: error
           compression-level: 0
+
+
+  android-runtime-integration:
+    name: ARM64 Android runtime integration test
+    needs: assemble
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - name: Download bundled app APK
+        uses: actions/download-artifact@v4
+        with:
+          name: mobox-native-bundled-debug
+          path: artifacts/app
+      - name: Download instrumentation test APK
+        uses: actions/download-artifact@v4
+        with:
+          name: mobox-native-bundled-instrumentation
+          path: artifacts/test
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: 15859902
+          accept-android-sdk-licenses: 'true'
+          log-accepted-android-sdk-licenses: 'false'
+          packages: 'platform-tools'
+      - name: Run on ARM64 Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: arm64-v8a
+          profile: pixel_6
+          emulator-boot-timeout: 900
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data
+          script: |
+            set -euo pipefail
+            APP_APK="$(find artifacts/app -type f -name '*.apk' | head -n 1)"
+            TEST_APK="$(find artifacts/test -type f -name '*.apk' | head -n 1)"
+            test -n "$APP_APK" && test -s "$APP_APK"
+            test -n "$TEST_APK" && test -s "$TEST_APK"
+            adb install -r "$APP_APK"
+            adb install -r "$TEST_APK"
+            adb shell am instrument -w -r \\
+              com.suisuisui.moboxnative.test/androidx.test.runner.AndroidJUnitRunner
 
   publish-app-release:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
