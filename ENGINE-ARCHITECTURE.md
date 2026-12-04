@@ -60,7 +60,17 @@ The catalog must remain empty until the complete combined runtime has been indep
 
 ## Current implementation status
 
-The Android shell, online runtime catalog/download verification, archive extraction, container workspaces, ELF inspection, and JNI diagnostics bridge are implemented. Reproducible build workflows exist for pinned Box64, an Ubuntu Noble ARM64 glibc rootfs, Android PRoot, and Wine 11 WoW64. The component packages are not yet combined or wired into the app, Wine prefix initialization and Android process supervision are not implemented, and Windows process launching remains disabled. Physical-device validation is required before calling the engine functional.
+The repository contains an Android Java UI and container manager, a published composite runtime package, a Java PRoot command builder, Wine prefix initializer and process-supervision code, and a structural runtime preflight. A bounded device-side smoke test now attempts these real commands in order:
+
+1. PRoot starts a guest shell and checks the expected guest paths.
+2. Box64 runs its version command in the ARM64 glibc guest.
+3. Box64 starts the Wine 11 loader and requests its version.
+
+The smoke test is not a game test. It does not start a display server, present a window, translate DirectX, provide audio or map controller input. The Android app intentionally keeps the Windows game picker locked until a display backend is integrated.
+
+The composite runtime release is `v0.1.0`, for `arm64-v8a`, with Wine 11 WoW64 x86_64 and Box64 ARM64 glibc. The app CI verifies the published package digest before the bundled APK build. A successful CI build or package digest does not prove that PRoot, Box64 or Wine can run on a physical phone.
+
+**Physical-device validation status: not yet recorded.** Do not mark the engine ready until PRoot/Box64/Wine smoke tests, a real Wine prefix, a working Android display backend, graphics translation, audio and input pass on the target device.
 
 ## Upstream references
 
