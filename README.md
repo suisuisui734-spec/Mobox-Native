@@ -1,26 +1,17 @@
 # Mobox Native
 
-Mobox-Native is an independent Android ARM64 Windows-compatibility environment. It is built from source and upstream components; it does **not** copy, repackage, or require the Winlator APK.
+Mobox-Native is an independent Android ARM64 Windows-compatibility environment. It is built from pinned upstream components and does **not** copy, repackage, or require the Winlator APK.
+
+## Distribution model
+
+The target distribution is **one APK only**. The APK bundles System Core: Android-Bionic PRoot and Box64 host executables, plus an ARM64/glibc Linux guest rootfs. First launch extracts and validates the System Core locally. Wine 11 WoW64 is installed separately through Runtime Manager as a verified `.tar.zst` package, so the APK does not embed the multi-hundred-megabyte Wine payload.
+
+The existing Wine 11 payload from release `v0.1.0` is reused as a verified CI input to make the separate Wine archive. Routine APK builds do not rebuild Wine 11:
+https://github.com/suisuisui734-spec/Mobox-Native/releases/tag/v0.1.0
 
 ## Current status
 
-The project integrates its own Android application, Wine 11 + Box64 + PRoot runtime, per-container settings, Wine Explorer desktop session, game launcher, embedded X11 display, and a PipeWire/AAudio host path.
-
-Mobox Native follows familiar container, setup, shortcut and desktop workflows as a design reference, but all implementation code remains in this repository. It is still experimental: no physical-device or Windows-game compatibility result is claimed for the Infinix Hot 50 4G.
-
-## Runtime
-
-The composite runtime is published as release `v0.1.0`:
-
-- Asset: `mobox-native-full-arm64-wine11.tar.zst`
-- Size: 745,447,674 bytes
-- SHA-256: `5f368114a033800502fa39ba23f09f450faabcef93f863b6d441721307f14f1f`
-- Components: Android ARM64 PRoot, Ubuntu ARM64/glibc guest, Box64 ARM64, Wine 11 WoW64 x86_64.
-- Release: https://github.com/suisuisui734-spec/Mobox-Native/releases/tag/v0.1.0
-
-The APK pipeline verifies the published runtime digest. The existing Wine 11 runtime is reused; ordinary app builds do not rebuild the Wine toolchain. 
-
-The container supports two implemented graphics profiles: `auto` (leave Wine's prefix DLL order unchanged) and `wined3d` (force Wine's built-in Direct3D DLLs). The old `software` choice was not wired to the Wine process and is migrated to `auto`; placeholder values (`turnip`, `virgl`, `system`) also migrate to `auto`.
+The app includes container setup, per-container settings, Wine prefix initialization, Wine Explorer desktop mode, game-library workflows, embedded X11 display integration and a PipeWire/AAudio host path. It remains experimental: source integration and CI compilation do not prove that PRoot, Wine, graphics or Windows games work on a physical phone. No physical-device compatibility result is claimed.
 
 ## Implemented in source
 
@@ -31,7 +22,7 @@ The container supports two implemented graphics profiles: `auto` (leave Wine's p
 - Wine Explorer virtual desktop through embedded X11, automatic Wine-prefix initialization before opening Desktop Mode or a Windows game, and a touch keyboard panel for desktop sessions.
 - Optional PipeWire/AAudio host session in both desktop and game sessions; touch controls can be enabled or hidden from Input Controls.
 - Runtime smoke test is optional diagnostics in Settings; it is not a prerequisite for opening the game list. Android emulator/instrumentation tests are intentionally absent from CI.
-- Online and bundled APK variants.
+- Single APK distribution with APK-bundled System Core and separately installed Wine 11.
 - Runtime archive download/import, digest verification, bounded extraction, manifest and ELF checks.
 - Java PRoot argument-vector builder, Wine prefix initialization flow and Wine process supervisor.
 - Runtime preflight validates the Wineboot PE32+ x86_64 launcher in addition to PRoot, Box64 and Wine ELF files.
@@ -61,11 +52,9 @@ The launcher checks that the packaged runtime files are present and executable b
 
 ## Build
 
-GitHub Actions builds:
-- `onlineDebug`: application with runtime downloaded through the verified catalog/release.
-- `bundledDebug`: application with the pinned Wine 11 runtime embedded in the APK.
+The `.github/workflows/build-full-runtime.yml` pipeline builds pinned Android PRoot, Android/Bionic Box64, the ARM64/glibc guest rootfs and the standalone Wine 11 package input. It stages the host executables under `jniLibs/arm64-v8a`, embeds the System Core asset, runs unit tests and emits **one debug APK artifact**. After the PR is merged, a successful build on `main` publishes Wine 11 as a separate immutable release asset and writes its URL, exact size and SHA-256 to `runtime-catalog.json`. A manual workflow dispatch on `main` can also run the publisher.
 
-The bundled APK is large because the compressed runtime itself is about 711 MiB.
+Until that release catalog entry exists, Runtime Manager must show Wine 11 as unavailable. The catalog is intentionally empty by default.
 
 ## Source and licenses
 

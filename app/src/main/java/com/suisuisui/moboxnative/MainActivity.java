@@ -278,7 +278,7 @@ public final class MainActivity extends Activity {
         setContentView(root);
         showMainPage(0);
         refreshRuntimeStatus();
-        if (BuildConfig.BUNDLED_RUNTIME) installBundledRuntimeOnFirstLaunch();
+        initializeSystemCoreOnFirstLaunch();
     }
 
     private View navItem(String label, int page) {
@@ -346,7 +346,17 @@ public final class MainActivity extends Activity {
         containerArea.removeAllViews();
         addSectionTitle(containerArea, "Settings", "Application, runtime components and default container options.");
 
-        LinearLayout runtime = settingsGroup("Runtime", "Wine 11 environment package");
+        LinearLayout system = settingsGroup("System Core", "Included in the single APK; initialized locally on first launch.");
+        SystemCoreManager.Report coreReport = SystemCoreManager.inspect(this);
+        TextView coreStatus = muted(coreReport.detail, 11);
+        system.addView(coreStatus);
+        Button repairSystem = button("INITIALIZE / REPAIR SYSTEM", this::initializeSystemCoreOnFirstLaunch);
+        LinearLayout.LayoutParams repairParams = new LinearLayout.LayoutParams(-1, -2);
+        repairParams.topMargin = dp(10);
+        system.addView(repairSystem, repairParams);
+        addCard(containerArea, system, 12);
+
+        LinearLayout runtime = settingsGroup("Runtime", "Wine 11 WoW64 is downloaded separately.");
         runtimeStatusText = muted("Checking runtime installation…", 12);
         runtime.addView(runtimeStatusText);
         Button runtimeButton = button("OPEN RUNTIME MANAGER", this::openRuntimeManager);
@@ -355,14 +365,19 @@ public final class MainActivity extends Activity {
         runtime.addView(runtimeButton, runtimeButtonParams);
         addCard(containerArea, runtime, 12);
 
-        LinearLayout components = settingsGroup("Installed components", "Host and guest execution layers packaged by Mobox Native");
-        RuntimeBundle bundle = RuntimeBundle.find(this);
-        addComponentStatus(components, "PRoot", bundle != null && bundle.proot().canExecute());
-        addComponentStatus(components, "Box64 ARM64", bundle != null && bundle.box64().canExecute());
-        addComponentStatus(components, "Wine 11", bundle != null && bundle.wine64().isFile());
+        LinearLayout components = settingsGroup("Installed components", "System Core and optional runtime components");
+        boolean coreReady = coreReport.ready;
+        boolean hostProot = ElfBinaryInspector.isAarch64Executable(SystemCoreManager.hostProot(this));
+        boolean hostBox64 = ElfBinaryInspector.isAarch64Executable(SystemCoreManager.hostBox64(this));
+        File wineRoot = WineRuntimeManager.find(this);
+        boolean wineInstalled = wineRoot != null;
+        addComponentStatus(components, "System Core", coreReady);
+        addComponentStatus(components, "PRoot ARM64", coreReady && hostProot);
+        addComponentStatus(components, "Box64 Android/Bionic", coreReady && hostBox64);
+        addComponentStatus(components, "Wine 11 WoW64", wineInstalled);
         addComponentStatus(components, "Embedded X11 display", true);
         addComponentStatus(components, "PipeWire / AAudio host", true);
-        addComponentStatus(components, "WineD3D (built-in)", bundle != null && bundle.wine64().isFile());
+        addComponentStatus(components, "WineD3D (built-in)", wineInstalled);
         addComponentStatus(components, "DXVK / VKD3D (guest Vulkan)", false);
         TextView componentNote = muted("WineD3D selects Wine's built-in Direct3D DLLs. DXVK/VKD3D remain unavailable until a compatible x86_64 guest Vulkan bridge and required Mali features are verified; Android host Vulkan detection alone is not enough.", 10);
         LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
@@ -553,82 +568,52 @@ public final class MainActivity extends Activity {
 
     private void refreshRuntimeStatus() {
         worker.execute(() -> {
-            boolean installed = RuntimeBundle.find(this) != null;
+            boolean coreReady = SystemCoreManager.inspect(this).ready;
+            boolean wineInstalled = WineRuntimeManager.find(this) != null;
             runOnUiThread(() -> {
                 if (isFinishing() || runtimeStatusText == null) return;
-                runtimeStatusText.setText(installed
-                    ? "●  Wine 11 installed"
-                    : "○  Wine 11 not installed");
-                runtimeStatusText.setTextColor(installed ? 0xFF79D6A1 : MUTED);
+                String status = !coreReady
+                        ? "○  System Core needs initialization"
+                        : (wineInstalled ? "●  Wine 11 installed" : "○  Wine 11 not installed");
+                runtimeStatusText.setText(status);
+                runtimeStatusText.setTextColor(coreReady && wineInstalled ? 0xFF79D6A1 : MUTED);
             });
         });
     }
 
-    private void installBundledRuntimeOnFirstLaunch() {
-        final RuntimeCatalog.PackageEntry entry;
-        try {
-            entry = RuntimeCatalog.bundledFullRuntime();
-        } catch (Exception ex) {
-            Toast.makeText(this, "Bundled runtime metadata error: " + ex.getMessage(), Toast.LENGTH_LONG).show();
-            return;
-        }
-
+    private void initializeSystemCoreOnFirstLaunch() {
         ProgressDialog progress = new ProgressDialog(this);
-        progress.setTitle("Preparing Mobox Native");
-        progress.setMessage("Checking bundled Wine 11 runtime…");
-        progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
-        progress.setMax(1000);
+        progress.setTitle("System initialization");
+        progress.setMessage("Checking the APK-bundled System Core…");
         progress.setIndeterminate(true);
         progress.setCancelable(false);
         progress.setCanceledOnTouchOutside(false);
         progress.show();
 
         worker.execute(() -> {
-            try {
-                File runtimeRoot = RuntimeInstaller.installBundled(this, entry,
-                    getAssets().open("mobox-native-full-arm64-wine11.tar.zst"),
-                    (stage, current, total) -> runOnUiThread(() -> {
-                        if (isFinishing() || !progress.isShowing()) return;
-                        progress.setMessage(stage);
-                        if (total > 0) {
-                            progress.setIndeterminate(false);
-                            int percent = (int) Math.min(100, Math.max(0, (current * 100L) / total));
-                            progress.setProgress(percent * 10);
-                            progress.setMessage(stage + "\n" + formatMegabytes(current) + " / "
-                                + formatMegabytes(total) + " MB  •  " + percent + "%");
-                        } else {
-                            progress.setIndeterminate(true);
-                        }
-                    }));
-                for (ContainerConfig cfg : ContainerManager.list(this)) {
-                    if (cfg.runtimeId == null || cfg.runtimeId.isEmpty())
-                        ContainerManager.assignFullRuntime(this, cfg);
+            SystemCoreManager.Report report = SystemCoreManager.initialize(this);
+            runOnUiThread(() -> {
+                if (progress.isShowing()) progress.dismiss();
+                if (isFinishing()) return;
+                if (report.ready) {
+                    Toast.makeText(this, "System Core is ready", Toast.LENGTH_LONG).show();
+                } else {
+                    new AlertDialog.Builder(this)
+                            .setTitle("System Core initialization failed")
+                            .setMessage(report.detail)
+                            .setPositiveButton("OK", null)
+                            .show();
                 }
-                runOnUiThread(() -> {
-                    if (progress.isShowing()) progress.dismiss();
-                    if (!isFinishing()) {
-                        Toast.makeText(this, "Wine 11 runtime is ready: " + runtimeRoot.getAbsolutePath(),
-                            Toast.LENGTH_LONG).show();
-                        refreshContainers();
-                        refreshEngineStatus();
-                        refreshRuntimeStatus();
-                    }
-                });
-            } catch (Exception ex) {
-                runOnUiThread(() -> {
-                    if (progress.isShowing()) progress.dismiss();
-                    if (!isFinishing()) new AlertDialog.Builder(this)
-                        .setTitle("Bundled runtime setup failed")
-                        .setMessage(ex.getMessage() == null ? "Unknown runtime setup error" : ex.getMessage())
-                        .setPositiveButton("OK", null).show();
-                });
-            }
+                refreshRuntimeStatus();
+                refreshEngineStatus();
+                if (currentPage == 3) renderSettingsPage();
+            });
         });
     }
 
     private String runtimeAssignmentLabel(ContainerConfig cfg) {
         boolean installed = RuntimeBundle.find(this) != null;
-        if (!installed) return "Wine 11 package not detected";
+        if (!installed) return "Wine 11 or System Core not ready";
         if (RuntimeBundle.RUNTIME_ID.equals(cfg.runtimeId)) return "Wine 11 linked";
         if (cfg.runtimeId == null || cfg.runtimeId.isEmpty()) return "Wine 11 ready, not linked";
         return "Legacy runtime ID — repair required";

@@ -22,6 +22,18 @@ public final class RuntimeManager {
         return new File(new File(new File(context.getFilesDir(),"runtimes"),entry.id),entry.version);
     }
 
+    private static boolean isAllowedRedirect(URL from, URL to) {
+        String source = from.getHost().toLowerCase(java.util.Locale.ROOT);
+        String target = to.getHost().toLowerCase(java.util.Locale.ROOT);
+        if (source.equals(target)) return true;
+        if ("github.com".equals(source)) {
+            return "release-assets.githubusercontent.com".equals(target)
+                    || "objects.githubusercontent.com".equals(target);
+        }
+        return "release-assets.githubusercontent.com".equals(source)
+                && "objects.githubusercontent.com".equals(target);
+    }
+
     public static File downloadAndVerify(Context context, RuntimeCatalog.PackageEntry entry) throws Exception {
         return downloadAndVerify(context,entry,null);
     }
@@ -49,6 +61,10 @@ public final class RuntimeManager {
                     URL next=new URL(current,location);
                     if (!"https".equalsIgnoreCase(next.getProtocol()))
                         throw new SecurityException("Runtime download redirect must remain HTTPS");
+                    if ((next.getPort() != -1 && next.getPort() != 443)
+                            || !isAllowedRedirect(current, next)) {
+                        throw new SecurityException("Runtime download redirect host is not trusted: " + next.getHost());
+                    }
                     if (++redirects>5) throw new IllegalStateException("Too many runtime download redirects");
                     c.disconnect();
                     c=null;

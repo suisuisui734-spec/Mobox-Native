@@ -3,10 +3,7 @@ package com.suisuisui.moboxnative;
 import android.content.Context;
 import java.io.File;
 
-/**
- * Transaction-like installer for a catalogued runtime. A package is not considered
- * installed until download digest verification, extraction, and layout validation pass.
- */
+/** Installs verified standalone runtime components into app-private storage. */
 public final class RuntimeInstaller {
     public interface ProgressListener {
         void onProgress(String stage, long current, long total);
@@ -15,98 +12,68 @@ public final class RuntimeInstaller {
     private RuntimeInstaller() {}
 
     public static File install(Context context, RuntimeCatalog.PackageEntry entry) throws Exception {
-        return install(context,entry,null);
+        return install(context, entry, null);
     }
 
     public static File install(Context context, RuntimeCatalog.PackageEntry entry,
                                ProgressListener progress) throws Exception {
-        notifyProgress(progress,"Downloading and verifying",0,entry.sizeBytes);
-        File archive=RuntimeManager.downloadAndVerify(context,entry,
-                (downloaded,total)->notifyProgress(progress,"Downloading and verifying",downloaded,total));
-        notifyProgress(progress,"Extracting runtime",0,0);
-        File root=RuntimeManager.extractVerified(context,entry);
-        if (RuntimeBundle.RUNTIME_ID.equals(entry.id)) {
-            notifyProgress(progress,"Validating runtime files",0,0);
-            RuntimeBundle bundle=RuntimeBundle.find(context);
-            if (bundle==null || !bundle.root().getCanonicalFile().equals(root.getCanonicalFile())) {
-                throw new IllegalStateException("Composite runtime layout validation failed");
-            }
-            if (!ElfBinaryInspector.isAarch64Executable(bundle.proot())
-                    || !ElfBinaryInspector.isAarch64Executable(bundle.box64())
-                    || !ElfBinaryInspector.isWineExecutable(bundle.wine64())) {
-                throw new IllegalStateException("Runtime ELF architecture validation failed");
-            }
+        if (entry == null || !WineRuntimeManager.RUNTIME_ID.equals(entry.id)) {
+            throw new IllegalArgumentException("Only the verified Wine 11 standalone runtime is supported.");
         }
-        File marker=new File(root,".mobox-installed");
-        if (!marker.createNewFile() && !marker.isFile())
-            throw new IllegalStateException("Cannot finalize runtime installation");
-        notifyProgress(progress,"Installation complete",1,1);
-        return root;
-    }
-
-    public static File installBundled(Context context, RuntimeCatalog.PackageEntry entry,
-                                      java.io.InputStream asset, ProgressListener progress) throws Exception {
-        RuntimeBundle existingBundle=RuntimeBundle.find(context);
-        if(existingBundle!=null) {
-            if(asset!=null) try{asset.close();}catch(Exception ignored){}
-            if(!ElfBinaryInspector.isAarch64Executable(existingBundle.proot())
-                    || !ElfBinaryInspector.isAarch64Executable(existingBundle.box64())
-                    || !ElfBinaryInspector.isWineExecutable(existingBundle.wine64()))
-                throw new IllegalStateException("Existing runtime ELF validation failed");
-            File marker=new File(existingBundle.root(),".mobox-installed");
-            if(!marker.exists() && !marker.createNewFile())
-                throw new IllegalStateException("Cannot mark existing runtime as installed");
-            notifyProgress(progress,"Existing runtime verified; no extraction needed",1,1);
-            return existingBundle.root();
-        }
-        if(isInstalled(context,entry)) {
-            File existing=new File(new File(new File(new File(context.getFilesDir(),"runtimes"),entry.id),entry.version),"root");
-            notifyProgress(progress,"Runtime already installed",1,1);
+        File existing = installedRoot(context, entry);
+        if (existing != null) {
+            notifyProgress(progress, "Wine 11 already installed and validated", 1, 1);
             return existing;
         }
-        notifyProgress(progress,"Copying and verifying bundled runtime",0,entry.sizeBytes);
-        RuntimeManager.importBundledAndVerify(context,entry,asset,
-                (current,total)->notifyProgress(progress,"Copying and verifying bundled runtime",current,total));
-        notifyProgress(progress,"Extracting runtime files",0,0);
-        File root=RuntimeManager.extractVerified(context,entry);
-        if(RuntimeBundle.RUNTIME_ID.equals(entry.id)) {
-            notifyProgress(progress,"Validating Wine 11, Box64 and PRoot",0,0);
-            RuntimeBundle bundle=RuntimeBundle.find(context);
-            if(bundle==null || !bundle.root().getCanonicalFile().equals(root.getCanonicalFile()))
-                throw new IllegalStateException("Bundled runtime layout validation failed");
-            if(!ElfBinaryInspector.isAarch64Executable(bundle.proot())
-                    || !ElfBinaryInspector.isAarch64Executable(bundle.box64())
-                    || !ElfBinaryInspector.isWineExecutable(bundle.wine64()))
-                throw new IllegalStateException("Bundled runtime ELF validation failed");
+
+        notifyProgress(progress, "Downloading and verifying Wine 11", 0, entry.sizeBytes);
+        RuntimeManager.downloadAndVerify(context, entry,
+                (downloaded, total) -> notifyProgress(progress, "Downloading and verifying Wine 11", downloaded, total));
+        notifyProgress(progress, "Extracting Wine 11", 0, 0);
+        File root = RuntimeManager.extractVerified(context, entry);
+        boolean committed = false;
+        try {
+            notifyProgress(progress, "Validating Wine 11 manifest and executables", 0, 0);
+            if (!WineRuntimeManager.isValidRoot(root, entry.version)) {
+                throw new IllegalStateException("Wine 11 package manifest, wine64 or wineboot validation failed.");
+            }
+            File marker = new File(root, ".mobox-installed");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(marker, false)) {
+                out.write("mobox-runtime-installed-v1\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                out.getFD().sync();
+            }
+            if (!WineRuntimeManager.isValidRoot(root, entry.version) || !marker.isFile()) {
+                throw new IllegalStateException("Wine 11 installation did not pass its final validation.");
+            }
+            committed = true;
+            RuntimeManager.deleteVerifiedArchive(context, entry);
+            notifyProgress(progress, "Wine 11 runtime ready", 1, 1);
+            return root;
+        } finally {
+            if (!committed) deleteTree(root);
         }
-        File marker=new File(root,".mobox-installed");
-        if(!marker.createNewFile() && !marker.isFile())
-            throw new IllegalStateException("Cannot finalize bundled runtime installation");
-        RuntimeManager.deleteVerifiedArchive(context,entry);
-        notifyProgress(progress,"Runtime ready",1,1);
-        return root;
     }
 
-    private static void notifyProgress(ProgressListener listener,String stage,long current,long total) {
-        if(listener!=null) listener.onProgress(stage,current,total);
+    private static File installedRoot(Context context, RuntimeCatalog.PackageEntry entry) {
+        File root = new File(new File(new File(new File(context.getFilesDir(), "runtimes"),
+                entry.id), entry.version), "root");
+        return new File(root, ".mobox-installed").isFile()
+                && WineRuntimeManager.isValidRoot(root, entry.version) ? root : null;
     }
 
     public static boolean isInstalled(Context context, RuntimeCatalog.PackageEntry entry) {
-        File root=new File(new File(new File(new File(context.getFilesDir(),"runtimes"),entry.id),entry.version),"root");
-        if (!new File(root,".mobox-installed").isFile()) return false;
-        if (RuntimeBundle.RUNTIME_ID.equals(entry.id)) {
-            RuntimeBundle bundle=RuntimeBundle.find(context);
-            if (bundle==null) return false;
-            try {
-                return bundle.root().getCanonicalFile().equals(root.getCanonicalFile())
-                        && ElfBinaryInspector.isAarch64Executable(bundle.proot())
-                        && ElfBinaryInspector.isAarch64Executable(bundle.box64())
-                        && ElfBinaryInspector.isWineExecutable(bundle.wine64())
-                        && ElfBinaryInspector.isPeX64Executable(bundle.wineboot());
-            } catch (java.io.IOException ignored) {
-                return false;
-            }
-        }
-        return true;
+        return entry != null && WineRuntimeManager.RUNTIME_ID.equals(entry.id)
+                && installedRoot(context, entry) != null;
+    }
+
+    private static void notifyProgress(ProgressListener listener, String stage, long current, long total) {
+        if (listener != null) listener.onProgress(stage, current, total);
+    }
+
+    private static void deleteTree(File file) {
+        if (file == null || !file.exists()) return;
+        File[] children = file.listFiles();
+        if (children != null) for (File child : children) deleteTree(child);
+        file.delete();
     }
 }

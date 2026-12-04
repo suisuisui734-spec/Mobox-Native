@@ -11,18 +11,6 @@ android {
         buildConfig true
     }
 
-    flavorDimensions 'runtime'
-    productFlavors {
-        online {
-            dimension 'runtime'
-            buildConfigField 'boolean', 'BUNDLED_RUNTIME', 'false'
-        }
-        bundled {
-            dimension 'runtime'
-            buildConfigField 'boolean', 'BUNDLED_RUNTIME', 'true'
-        }
-    }
-
     defaultConfig {
         applicationId 'com.suisuisui.moboxnative'
         minSdk 34

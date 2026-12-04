@@ -146,14 +146,14 @@ public final class WineProcessSupervisor {
                                             String guestWorkingDirectory) throws Exception {
         if(container==null) throw new IllegalArgumentException("Container is required");
         if(!RuntimeBundle.RUNTIME_ID.equals(container.runtimeId))
-            throw new IllegalStateException("Container is not assigned to the Wine 11 composite runtime");
+            throw new IllegalStateException("Container is not assigned to the separate Wine 11 runtime");
         File containersRoot=new File(context.getFilesDir(),"containers").getCanonicalFile();
         containerRoot=containerRoot.getCanonicalFile();
         if(!containerRoot.getParentFile().equals(containersRoot) || !containerRoot.isDirectory())
             throw new SecurityException("Invalid container directory");
 
         RuntimeBundle bundle=RuntimeBundle.find(context);
-        if(bundle==null) throw new IllegalStateException("Verified composite runtime is not installed");
+        if(bundle==null) throw new IllegalStateException("Verified System Core and separate Wine 11 runtime are required");
         if(!bundle.proot().canExecute() || !bundle.box64().canExecute()
                 || !bundle.wine64().isFile())
             throw new IllegalStateException("Runtime executables are missing or not executable");
