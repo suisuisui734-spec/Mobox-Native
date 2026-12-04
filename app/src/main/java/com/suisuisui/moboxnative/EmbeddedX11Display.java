@@ -156,6 +156,10 @@ final class EmbeddedX11Display implements SurfaceHolder.Callback, AutoCloseable 
             Process started = TrackedProcessLauncher.start(builder);
             started.getOutputStream().close();
             process = started;
+            if (closed.get()) {
+                ProcessTreeTerminator.terminate(started, 500L);
+                return;
+            }
             Thread monitorThread = new Thread(() -> monitor(started), "Mobox-X11-Monitor");
             monitorThread.start();
         } catch (Exception error) {

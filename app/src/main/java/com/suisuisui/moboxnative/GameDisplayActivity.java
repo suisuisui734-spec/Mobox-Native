@@ -19,7 +19,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.io.File;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -37,6 +39,7 @@ public final class GameDisplayActivity extends Activity {
     private LinearLayout touchControls;
     private final Set<Integer> virtualKeysDown = new HashSet<>();
     private final Set<Integer> gamepadAxisKeysDown = new HashSet<>();
+    private final Map<Integer, Integer> physicalKeysDown = new HashMap<>();
     private EmbeddedX11Display display;
     private final Object processLock = new Object();
     private volatile Process gameProcess;
@@ -291,6 +294,12 @@ public final class GameDisplayActivity extends Activity {
         }
         virtualKeysDown.clear();
         gamepadAxisKeysDown.clear();
+        if (current != null) {
+            for (Map.Entry<Integer, Integer> entry : new HashMap<>(physicalKeysDown).entrySet()) {
+                current.key(entry.getKey(), entry.getValue(), false);
+            }
+        }
+        physicalKeysDown.clear();
     }
 
     private boolean onGameTouch(View view, MotionEvent event) {
@@ -378,11 +387,14 @@ public final class GameDisplayActivity extends Activity {
                 }
             }
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                physicalKeysDown.put(event.getKeyCode(), event.getScanCode());
                 current.key(event.getKeyCode(), event.getScanCode(), true);
                 return true;
             }
             if (event.getAction() == KeyEvent.ACTION_UP) {
-                current.key(event.getKeyCode(), event.getScanCode(), false);
+                Integer originalScanCode = physicalKeysDown.remove(event.getKeyCode());
+                current.key(event.getKeyCode(),
+                        originalScanCode == null ? event.getScanCode() : originalScanCode, false);
                 return true;
             }
         }
