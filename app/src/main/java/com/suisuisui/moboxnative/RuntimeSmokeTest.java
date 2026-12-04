@@ -110,8 +110,9 @@ public final class RuntimeSmokeTest {
             return new Report(failed, failed, failed);
         }
 
-        List<PRootLauncher.BindMount> binds = Collections.singletonList(
-                new PRootLauncher.BindMount(bundle.wineRoot(), "/wine-rootfs"));
+        List<PRootLauncher.BindMount> binds = Arrays.asList(
+                new PRootLauncher.BindMount(bundle.wineRoot(), "/wine-rootfs"),
+                new PRootLauncher.BindMount(bundle.box64(), "/usr/local/bin/box64"));
 
         Stage proot = runStage(bundle, binds, "proot-smoke",
                 prootSmokeCommand(), logDirectory);
