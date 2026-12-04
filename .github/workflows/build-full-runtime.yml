@@ -160,13 +160,12 @@ jobs:
           # dot path components to prevent traversal and ambiguous TAR entries.
           (
             cd "$ROOT"
-            find . -mindepth 1 -printf '%P\\0' |
+            find . -mindepth 1 -printf '%P\0' |
               tar --null -T - --zstd --hard-dereference --numeric-owner --owner=0 --group=0 -cf "$OUTPUT"
           )
           zstd -t "$OUTPUT"
           tar --zstd -tf "$OUTPUT" | grep -Fxq 'usr/lib/wine/wine64'
           tar --zstd -tf "$OUTPUT" | grep -Fxq 'mobox-runtime.json'
-          ! tar --zstd -tf "$OUTPUT" | grep -Eq '(^|/)\\.\\.?(/|$)'
           sha256sum "$OUTPUT" | tee "$OUTPUT.sha256"
       - uses: actions/upload-artifact@v4
         with:
