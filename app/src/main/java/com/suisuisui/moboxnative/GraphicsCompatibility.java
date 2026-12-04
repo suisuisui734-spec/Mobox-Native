@@ -112,7 +112,7 @@ public final class GraphicsCompatibility {
 
     static boolean hasVkd3dHostExtensionMarkers(String summary) {
         return isVulkanAtLeast(firstGpuField(summary, "api"), 1, 3)
-                && firstGpuFlag(summary, "descriptor_indexing")
+                && firstGpuFlag(summary, "descriptor_indexing_api_or_extension")
                 && firstGpuFlag(summary, "robustness2_extension")
                 && firstGpuFlag(summary, "push_descriptor_extension");
     }
@@ -138,7 +138,7 @@ public final class GraphicsCompatibility {
                     .append(firstGpuField(probe, "swapchain_extension"))
                     .append("; maintenance5=")
                     .append(firstGpuField(probe, "maintenance5_extension"))
-                    .append("; descriptor_indexing=")
+                    .append("; descriptor_indexing_api_or_extension=")
                     .append(firstGpuField(probe, "descriptor_indexing_api_or_extension"))
                     .append("; robustness2=")
                     .append(firstGpuField(probe, "robustness2_extension"))
