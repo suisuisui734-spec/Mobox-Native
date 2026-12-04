@@ -210,9 +210,26 @@ public final class GameDisplayActivity extends Activity {
     @Override protected void onDestroy() {
         closing = true;
         Process running = gameProcess;
-        if (running != null && running.isAlive()) running.destroy();
         EmbeddedX11Display current = display;
-        if (current != null) current.close();
+        if (running != null || current != null) {
+            Thread cleanup = new Thread(() -> {
+                if (running != null && running.isAlive()) {
+                    running.destroy();
+                    try {
+                        if (!running.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) {
+                            running.destroyForcibly();
+                            running.waitFor(1, java.util.concurrent.TimeUnit.SECONDS);
+                        }
+                    } catch (InterruptedException interrupted) {
+                        running.destroyForcibly();
+                        Thread.currentThread().interrupt();
+                    }
+                }
+                if (current != null) current.close();
+            }, "Mobox-Game-Session-Shutdown");
+            cleanup.setDaemon(true);
+            cleanup.start();
+        }
         worker.shutdownNow();
         super.onDestroy();
     }
