@@ -54,6 +54,7 @@ final class EmbeddedX11Display implements SurfaceHolder.Callback, AutoCloseable 
     private final Listener listener;
     private final int displayWidth;
     private final int displayHeight;
+    private final HostedRenderer renderer;
     private final BroadcastReceiver receiver = new ServerReceiver();
     private volatile Process process;
     private volatile IX11Server server;
@@ -83,7 +84,7 @@ final class EmbeddedX11Display implements SurfaceHolder.Callback, AutoCloseable 
     }
 
     EmbeddedX11Display(Activity activity, SurfaceView view, Handler main, Listener listener,
-                       File gameLogDirectory, int displayWidth, int displayHeight) throws Exception {
+                       File gameLogDirectory, int displayWidth, int displayHeight, String graphicsBackend) throws Exception {
         if (displayWidth < 640 || displayWidth > 3840 || displayHeight < 480 || displayHeight > 2160) {
             throw new IllegalArgumentException("Invalid X11 display resolution");
         }
@@ -93,6 +94,8 @@ final class EmbeddedX11Display implements SurfaceHolder.Callback, AutoCloseable 
         this.listener = listener;
         this.displayWidth = displayWidth;
         this.displayHeight = displayHeight;
+        this.renderer = "software".equals(graphicsBackend)
+                ? HostedRenderer.SOFTWARE : HostedRenderer.AUTOMATIC;
         this.keyboardRoot = EmbeddedKeyboardData.ensure(activity);
         File root = new File(activity.getFilesDir(), "x11");
         if (!root.isDirectory() && !root.mkdirs()) throw new IOException("Cannot create X11 session directory");
@@ -211,7 +214,7 @@ final class EmbeddedX11Display implements SurfaceHolder.Callback, AutoCloseable 
                 throw new IllegalStateException("X11 server returned an invalid display number");
             }
             ParcelFileDescriptor connection = remote.openConnection();
-            X11Session created = new X11Session(HostedRenderer.AUTOMATIC, command -> main.post(command),
+            X11Session created = new X11Session(renderer, command -> main.post(command),
                     new X11Session.Listener() {
                         @Override public void onFrame(X11Session.Output output, int width, int height, boolean available) { }
                         @Override public void onDisconnected() {
