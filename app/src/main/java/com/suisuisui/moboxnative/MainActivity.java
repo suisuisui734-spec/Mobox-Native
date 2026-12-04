@@ -6,6 +6,7 @@ import android.database.Cursor;
 import android.provider.OpenableColumns;
 import android.net.Uri;
 import android.app.AlertDialog;
+import android.app.ProgressDialog;
 import android.os.Bundle;
 import android.graphics.Typeface;
 import android.text.InputType;
@@ -196,13 +197,51 @@ public final class MainActivity extends Activity {
     }
     private void install(RuntimeCatalog.PackageEntry entry){
         new AlertDialog.Builder(this).setTitle("Install "+entry.displayName)
-            .setMessage("Download "+entry.version+" ("+(entry.sizeBytes/(1024*1024))+" MB) and verify SHA-256?")
+            .setMessage("Download "+entry.version+" ("+(entry.sizeBytes/(1024*1024))+" MB), verify SHA-256, and extract the runtime?")
             .setNegativeButton("Cancel",null).setPositiveButton("Download",(d,w)->{
-                Toast.makeText(this,"Downloading and verifying…",Toast.LENGTH_SHORT).show();
-                worker.execute(()->{try{File extracted=RuntimeInstaller.install(this,entry);
-                    runOnUiThread(()->Toast.makeText(this,"Verified and extracted: "+extracted.getAbsolutePath(),Toast.LENGTH_LONG).show());}
-                    catch(Exception ex){runOnUiThread(()->Toast.makeText(this,"Install failed: "+ex.getMessage(),Toast.LENGTH_LONG).show());}});
+                ProgressDialog progress=new ProgressDialog(this);
+                progress.setTitle("Installing "+entry.displayName);
+                progress.setMessage("Preparing download…");
+                progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+                progress.setMax(1000);
+                progress.setProgress(0);
+                progress.setIndeterminate(true);
+                progress.setCancelable(false);
+                progress.setCanceledOnTouchOutside(false);
+                progress.show();
+                worker.execute(()->{
+                    try{
+                        File extracted=RuntimeInstaller.install(this,entry,(stage,current,total)->runOnUiThread(()->{
+                            if(isFinishing() || !progress.isShowing())return;
+                            progress.setMessage(stage);
+                            if(total>0){
+                                progress.setIndeterminate(false);
+                                int percent=(int)Math.min(100,Math.max(0,(current*100L)/total));
+                                progress.setProgress(percent*10);
+                                progress.setMessage(stage+"\n"+formatMegabytes(current)+" / "+formatMegabytes(total)+" MB  •  "+percent+"%");
+                            }else{
+                                progress.setIndeterminate(true);
+                            }
+                        }));
+                        runOnUiThread(()->{
+                            if(progress.isShowing())progress.dismiss();
+                            if(!isFinishing())new AlertDialog.Builder(this).setTitle("Runtime installed")
+                                .setMessage("Download, SHA-256 verification, extraction, and runtime validation completed.\n\nLocation:\n"+extracted.getAbsolutePath())
+                                .setPositiveButton("OK",null).show();
+                        });
+                    }catch(Exception ex){
+                        runOnUiThread(()->{
+                            if(progress.isShowing())progress.dismiss();
+                            if(!isFinishing())new AlertDialog.Builder(this).setTitle("Runtime installation failed")
+                                .setMessage(ex.getMessage()==null?"Unknown installation error":ex.getMessage())
+                                .setPositiveButton("OK",null).show();
+                        });
+                    }
+                });
             }).show();
+    }
+    private static String formatMegabytes(long bytes){
+        return String.format(java.util.Locale.ROOT,"%.1f",bytes/(1024.0*1024.0));
     }
     @Override protected void onDestroy(){worker.shutdownNow();super.onDestroy();}
 }
