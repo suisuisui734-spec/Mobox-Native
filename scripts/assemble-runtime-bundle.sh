@@ -16,8 +16,20 @@ trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/proot" "$WORK/bundle/bin" "$WORK/bundle/linux-rootfs" "$WORK/bundle/wine-rootfs" "$(dirname "$OUTPUT")"
 
 tar --zstd -xf "$PROOT_ARCHIVE" -C "$WORK/proot"
-tar --zstd -xf "$BOX64_ARCHIVE" -C "$WORK/bundle/linux-rootfs"
-tar --zstd -xf "$WINE_ARCHIVE" -C "$WORK/bundle/wine-rootfs"
+
+# Guest /dev entries are supplied by Android through PRoot bind mounts. Exclude
+# them during extraction: removing device nodes afterwards is too late because
+# unprivileged GitHub runners cannot create character/block devices.
+extract_guest_rootfs() {
+  local archive="$1"
+  local destination="$2"
+  tar --zstd -xf "$archive" -C "$destination" \
+    --exclude='./dev/*' \
+    --exclude='dev/*'
+  mkdir -p "$destination/dev"
+}
+extract_guest_rootfs "$BOX64_ARCHIVE" "$WORK/bundle/linux-rootfs"
+extract_guest_rootfs "$WINE_ARCHIVE" "$WORK/bundle/wine-rootfs"
 
 PROOT_BIN="$WORK/proot/bin/proot"
 BOX64_BIN="$WORK/bundle/linux-rootfs/usr/local/bin/box64"
@@ -44,13 +56,15 @@ for root_arg in sys.argv[1:]:
     # Android supplies these virtual devices through PRoot bind mounts; never
     # ship device nodes/FIFOs/sockets in an installable app runtime archive.
     dev = root / "dev"
-    if dev.exists() and not dev.is_symlink():
+    if dev.is_symlink() or (dev.exists() and not dev.is_dir()):
+        dev.unlink()
+    if dev.exists():
         for child in dev.iterdir():
-            if child.is_symlink() or child.is_file():
-                child.unlink()
-            elif child.is_dir():
+            if child.is_dir() and not child.is_symlink():
                 import shutil
                 shutil.rmtree(child)
+            else:
+                child.unlink()
     dev.mkdir(exist_ok=True)
     for current, dirs, files in os.walk(root, followlinks=False):
         for name in dirs + files:
