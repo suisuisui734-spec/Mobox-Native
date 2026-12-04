@@ -25,8 +25,18 @@ public final class ContainerManager {
     private static File configFile(File dir) { return new File(dir,"container.json"); }
 
     public static synchronized ContainerConfig create(Context c,String name) throws Exception {
+        return create(c, name, 1280, 720, "auto", Box64PresetConfig.PERFORMANCE);
+    }
+
+    /** Creates a container using the values selected in the Winlator-style setup screen. */
+    public static synchronized ContainerConfig create(Context c, String name,
+                                                       int width, int height,
+                                                       String graphicsBackend,
+                                                       String box64Preset) throws Exception {
         String id=UUID.randomUUID().toString();
-        ContainerConfig cfg=new ContainerConfig(id,name,RuntimeBundle.find(c)!=null?RuntimeBundle.RUNTIME_ID:"","auto",1280,720);
+        ContainerConfig cfg=new ContainerConfig(id,name,
+                RuntimeBundle.find(c)!=null?RuntimeBundle.RUNTIME_ID:"",
+                graphicsBackend,width,height,box64Preset,"");
         File dir=new File(root(c),id);
         if (!dir.mkdir()) throw new IllegalStateException("Cannot create container directory");
         boolean ok=false;
@@ -81,6 +91,69 @@ public final class ContainerManager {
         writeConfig(configFile(dir),cfg);
     }
 
+    /** Duplicates a complete container workspace and assigns a fresh isolated ID. */
+    public static synchronized ContainerConfig duplicate(Context c, ContainerConfig source,
+                                                          String duplicateName) throws Exception {
+        if (source == null) throw new IllegalArgumentException("Source container is required");
+        ContainerConfig current = open(c, source.id);
+        ContainerConfig copy = new ContainerConfig(UUID.randomUUID().toString(), duplicateName,
+                current.runtimeId, current.graphicsBackend, current.width, current.height,
+                current.box64Preset, current.environmentVariables);
+        File base = root(c).getCanonicalFile();
+        File sourceDir = new File(base, current.id).getCanonicalFile();
+        File targetDir = new File(base, copy.id).getCanonicalFile();
+        if (!sourceDir.getParentFile().equals(base) || !sourceDir.isDirectory()
+                || !targetDir.getParentFile().equals(base) || targetDir.exists()) {
+            throw new SecurityException("Invalid source or destination container directory");
+        }
+        boolean complete = false;
+        try {
+            copyDirectoryTree(sourceDir, targetDir);
+            writeConfig(configFile(targetDir), copy);
+            complete = true;
+            return copy;
+        } finally {
+            if (!complete && targetDir.exists()) deleteTree(targetDir);
+        }
+    }
+
+    private static void copyDirectoryTree(File source, File target) throws Exception {
+        java.nio.file.Path sourcePath = source.toPath();
+        java.nio.file.Files.walkFileTree(sourcePath, new java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
+            @Override public java.nio.file.FileVisitResult preVisitDirectory(
+                    java.nio.file.Path directory, java.nio.file.attribute.BasicFileAttributes attrs)
+                    throws java.io.IOException {
+                if (java.nio.file.Files.isSymbolicLink(directory))
+                    throw new java.io.IOException("Container contains an unsupported symbolic link");
+                java.nio.file.Path relative = sourcePath.relativize(directory);
+                java.nio.file.Path destination = target.toPath().resolve(relative).normalize();
+                if (!destination.startsWith(target.toPath()))
+                    throw new java.io.IOException("Container copy path escapes destination");
+                java.nio.file.Files.createDirectories(destination);
+                return java.nio.file.FileVisitResult.CONTINUE;
+            }
+
+            @Override public java.nio.file.FileVisitResult visitFile(
+                    java.nio.file.Path file, java.nio.file.attribute.BasicFileAttributes attrs)
+                    throws java.io.IOException {
+                java.nio.file.Path relative = sourcePath.relativize(file);
+                java.nio.file.Path destination = target.toPath().resolve(relative).normalize();
+                if (!destination.startsWith(target.toPath()))
+                    throw new java.io.IOException("Container copy path escapes destination");
+                if (java.nio.file.Files.isSymbolicLink(file)) {
+                    // Preserve Wine's dosdevices and prefix links without following their targets.
+                    java.nio.file.Files.createSymbolicLink(destination, java.nio.file.Files.readSymbolicLink(file));
+                } else if (attrs.isRegularFile()) {
+                    java.nio.file.Files.copy(file, destination,
+                            java.nio.file.StandardCopyOption.COPY_ATTRIBUTES);
+                } else {
+                    throw new java.io.IOException("Container contains an unsupported special file");
+                }
+                return java.nio.file.FileVisitResult.CONTINUE;
+            }
+        });
+    }
+
     public static synchronized boolean delete(Context c,String id) throws Exception {
         if(id==null || !id.matches("[a-f0-9-]{36}")) throw new IllegalArgumentException("Invalid container ID");
         File base=root(c).getCanonicalFile();
@@ -99,8 +172,26 @@ public final class ContainerManager {
     }
 
     private static boolean deleteTree(File f) {
-        File[] children=f.listFiles();
-        if(children!=null) for(File child:children) if(!deleteTree(child)) return false;
-        return !f.exists() || f.delete();
+        if (f == null || !f.exists()) return true;
+        try {
+            java.nio.file.Path target = f.toPath();
+            java.nio.file.Files.walkFileTree(target, new java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
+                @Override public java.nio.file.FileVisitResult visitFile(
+                        java.nio.file.Path file, java.nio.file.attribute.BasicFileAttributes attrs)
+                        throws java.io.IOException {
+                    java.nio.file.Files.deleteIfExists(file);
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+                @Override public java.nio.file.FileVisitResult postVisitDirectory(
+                        java.nio.file.Path directory, java.io.IOException error) throws java.io.IOException {
+                    if (error != null) throw error;
+                    java.nio.file.Files.deleteIfExists(directory);
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+            });
+            return !f.exists();
+        } catch (java.io.IOException error) {
+            return false;
+        }
     }
 }

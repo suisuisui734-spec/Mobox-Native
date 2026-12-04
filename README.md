@@ -4,9 +4,9 @@ Mobox-Native is an independent Android ARM64 Windows-compatibility environment. 
 
 ## Current status
 
-The project now integrates an Android application shell, container/runtime management, a Wine 11 + Box64 + PRoot runtime, a command smoke test, native Vulkan diagnostics, and an embedded X11 source module with an Android `SurfaceView` session.
+The project integrates its own Android application, Wine 11 + Box64 + PRoot runtime, per-container settings, Wine Explorer desktop session, game launcher, embedded X11 display, and a PipeWire/AAudio host path.
 
-It is still an **experimental emulator integration**, not a finished emulator equivalent to Winlator. There is no recorded physical-device test proving that the PRoot → Box64 → Wine → X11 process chain successfully launches and displays a Windows game on the Infinix Hot 50 4G.
+Mobox Native follows familiar container, setup, shortcut and desktop workflows as a design reference, but all implementation code remains in this repository. It is still experimental: no physical-device or Windows-game compatibility result is claimed for the Infinix Hot 50 4G.
 
 ## Runtime
 
@@ -25,6 +25,12 @@ The container model accepts only the `auto` graphics profile until a real backen
 ## Implemented in source
 
 - Native Android dashboard, runtime manager, container workspace lifecycle, complete Windows game-folder import (including nested data/DLL files), EXE selection, and container-sized X11 output.
+- Winlator-inspired container-first navigation: container list with Run and context actions, Shortcuts, Input Controls and Settings pages.
+- Container setup wizard with per-container display resolution, available renderer profile and Box64 preset; tabbed General, Graphics, Wine, Advanced and Games configuration.
+- Container file browser, game folder/EXE import, discovered game shortcuts, safe container duplication/deletion, and persistent app defaults for new containers.
+- Wine Explorer virtual desktop through embedded X11, automatic Wine-prefix initialization before opening Desktop Mode or a Windows game, and a touch keyboard panel for desktop sessions.
+- Optional PipeWire/AAudio host session in both desktop and game sessions; touch controls can be enabled or hidden from Input Controls.
+- Runtime smoke test is optional diagnostics in Settings; it is not a prerequisite for opening the game list. Android emulator/instrumentation tests are intentionally absent from CI.
 - Online and bundled APK variants.
 - Runtime archive download/import, digest verification, bounded extraction, manifest and ELF checks.
 - Java PRoot argument-vector builder, Wine prefix initialization flow and Wine process supervisor.
@@ -44,10 +50,11 @@ The container model accepts only the `auto` graphics profile until a real backen
 - The embedded X11 renderer is not a Direct3D translation layer. WineD3D/OpenGL or DXVK/Vulkan must be integrated and validated separately.
 - VKD3D-Proton/Direct3D 12 has not been integrated or validated.
 - The Mali Vulkan driver and required extensions must be measured on the target phone. Turnip is not a generic Mali driver.
-- Audio routing, native XInput/DirectInput gamepad interfaces, controller configuration, haptics, and robust window focus management remain incomplete. Basic physical controllers can be mapped to keyboard events for games that support keyboard controls.
+- DXVK, VKD3D-Proton, WineD3D guest graphics translation and Mali-specific driver integration have not been completed. The current renderer selector is limited to Automatic and Software fallback; unsupported DXVK/VKD3D choices are not shown.
+- The audio host session is integrated but audio playback, latency and stability require physical-device verification. Gamepad input is mapped to keyboard events, not native XInput/DirectInput emulation; physical mouse pointer events are not yet mapped.
 - Frame pacing, memory pressure, thermal behavior, and a real Windows game compatibility matrix have not been measured.
 
-The app keeps game launching experimental and requires runtime preflight. A successful APK build, Vulkan enumeration, or runtime command smoke test is not a successful game test.
+The launcher checks that the packaged runtime files are present and executable before starting Wine. The optional runtime smoke test is diagnostic only. A successful APK build, Vulkan enumeration, or runtime command smoke test is not a successful game test.
 
 ## Build
 

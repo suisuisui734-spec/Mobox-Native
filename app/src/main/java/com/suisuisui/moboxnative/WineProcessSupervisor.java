@@ -100,6 +100,25 @@ public final class WineProcessSupervisor {
         return startWineCommand(context,container,containerRoot,wineArguments,outputLog);
     }
 
+    static Process startWineCommand(Context context,ContainerConfig container,
+                                    List<String> wineArguments,File outputLog,
+                                    EmbeddedX11Display.DisplayInfo display) throws Exception {
+        File containerRoot=new File(new File(context.getFilesDir(),"containers"),container.id).getCanonicalFile();
+        return startWineCommand(context,container,containerRoot,wineArguments,outputLog,display);
+    }
+
+    /** Starts a Wine command with the embedded X11 display and an optional Android audio session. */
+    static Process startWineCommand(Context context, ContainerConfig container,
+                                    List<String> wineArguments, File outputLog,
+                                    EmbeddedX11Display.DisplayInfo display,
+                                    MoboxAudioSession.SessionInfo audio) throws Exception {
+        if (container == null) throw new IllegalArgumentException("Container is required");
+        File containerRoot = new File(new File(context.getFilesDir(), "containers"), container.id)
+                .getCanonicalFile();
+        return startWineCommand(context, container, containerRoot, wineArguments,
+                outputLog, display, audio, "/container");
+    }
+
     private static Process startWineCommand(Context context,ContainerConfig container,File containerRoot,
                                             List<String> wineArguments,File outputLog) throws Exception {
         return startWineCommand(context, container, containerRoot, wineArguments, outputLog, null);
@@ -176,6 +195,8 @@ public final class WineProcessSupervisor {
                 guestWorkingDirectory,binds,buildGuestCommand(wineArguments));
 
         ProcessBuilder builder=new ProcessBuilder(command).redirectErrorStream(true);
+        PRootLauncher.configureHostEnvironment(builder,
+                new File(context.getDir("proot-tmp", Context.MODE_PRIVATE), container.id));
         if(outputLog!=null) builder.redirectOutput(outputLog);
         Map<String,String> env=builder.environment();
         env.put("HOME","/container/home");

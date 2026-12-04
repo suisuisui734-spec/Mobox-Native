@@ -71,4 +71,26 @@ public class PRootLauncherTest {
         assertTrue(root.mkdir());
         PRootLauncher.buildCommand(binary,root,"/",Collections.emptyList());
     }
+    @Test public void configuresWritableHostTempDirectoryForProot() throws Exception {
+        File root=java.nio.file.Files.createTempDirectory("proot-host-tmp").toFile();
+        File temp=new File(root,"private-temp");
+        ProcessBuilder builder=new ProcessBuilder("/bin/sh","-c","true");
+
+        PRootLauncher.configureHostEnvironment(builder,temp);
+
+        assertTrue(temp.isDirectory());
+        assertEquals(temp.getCanonicalPath(),builder.environment().get("PROOT_TMP_DIR"));
+    }
+
+    @Test public void rejectsNonDirectoryHostTempPath() throws Exception {
+        File file=File.createTempFile("proot-host-tmp","file");
+        ProcessBuilder builder=new ProcessBuilder("/bin/sh","-c","true");
+        try {
+            PRootLauncher.configureHostEnvironment(builder,file);
+            fail("Expected an IOException for a regular file");
+        } catch (java.io.IOException expected) {
+            assertTrue(expected.getMessage().contains("PRoot temporary directory"));
+        }
+    }
+
 }

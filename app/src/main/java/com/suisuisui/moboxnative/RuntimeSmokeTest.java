@@ -116,16 +116,17 @@ public final class RuntimeSmokeTest {
                 new PRootLauncher.BindMount(bundle.wineRoot(), "/wine-rootfs"),
                 new PRootLauncher.BindMount(bundle.box64(), "/usr/local/bin/box64"));
 
+        File prootTempDirectory = context.getDir("proot-tmp", Context.MODE_PRIVATE);
         Stage proot = runStage(bundle, binds, "proot-smoke",
-                prootSmokeCommand(), logDirectory);
+                prootSmokeCommand(), logDirectory, prootTempDirectory);
         if (!proot.passed) return new Report(proot, skipped("box64"), skipped("wine"));
 
         Stage box64 = runStage(bundle, binds, "box64-version",
-                box64SmokeCommand(), logDirectory);
+                box64SmokeCommand(), logDirectory, prootTempDirectory);
         if (!box64.passed) return new Report(proot, box64, skipped("wine"));
 
         Stage wine = runStage(bundle, binds, "wine-version",
-                wineSmokeCommand(), logDirectory);
+                wineSmokeCommand(), logDirectory, prootTempDirectory);
         return new Report(proot, box64, wine);
     }
 
@@ -134,7 +135,8 @@ public final class RuntimeSmokeTest {
     }
 
     private static Stage runStage(RuntimeBundle bundle, List<PRootLauncher.BindMount> binds,
-                                  String name, List<String> guestCommand, File logDirectory) {
+                                  String name, List<String> guestCommand, File logDirectory,
+                                  File prootTempDirectory) {
         File log = new File(logDirectory, name + ".log");
         Process process = null;
         try {
@@ -143,6 +145,7 @@ public final class RuntimeSmokeTest {
             ProcessBuilder builder = new ProcessBuilder(invocation);
             builder.redirectErrorStream(true);
             builder.redirectOutput(log);
+            PRootLauncher.configureHostEnvironment(builder, prootTempDirectory);
             Map<String, String> env = builder.environment();
             env.put("HOME", "/tmp");
             env.put("TMPDIR", "/tmp");

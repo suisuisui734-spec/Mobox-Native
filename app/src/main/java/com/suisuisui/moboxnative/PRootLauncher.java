@@ -10,6 +10,31 @@ import java.util.List;
 public final class PRootLauncher {
     private PRootLauncher() {}
 
+    /** Creates and validates an app-owned host directory for PRoot's temporary glue files. */
+    public static File prepareHostTempDirectory(File directory) throws IOException {
+        if (directory == null) throw new IOException("PRoot temporary directory is not configured");
+        if (!directory.isDirectory() && !directory.mkdirs())
+            throw new IOException("Cannot create PRoot temporary directory: " + directory);
+        File canonical = directory.getCanonicalFile();
+        if (!canonical.isDirectory() || !canonical.canWrite() || !canonical.canExecute())
+            throw new IOException("PRoot temporary directory is not writable/searchable: " + canonical);
+        return canonical;
+    }
+
+    /** Sets PRoot's host-side temporary directory; TMPDIR alone is not a substitute. */
+    public static void configureHostEnvironment(ProcessBuilder builder, File directory) throws IOException {
+        if (builder == null) throw new IOException("PRoot process builder is required");
+        File temp = prepareHostTempDirectory(directory);
+        builder.environment().put("PROOT_TMP_DIR", temp.getAbsolutePath());
+    }
+
+    private static File defaultHostTempDirectory() throws IOException {
+        String path = System.getProperty("java.io.tmpdir");
+        if (path == null || path.trim().isEmpty())
+            throw new IOException("Android host temporary directory is unavailable");
+        return new File(path);
+    }
+
     public static final class BindMount {
         public final File source;
         public final String destination;
@@ -72,13 +97,19 @@ public final class PRootLauncher {
 
     public static Process start(File proot,File guestRoot,String guestWorkingDirectory,
                                 List<String> guestCommand) throws IOException {
-        return TrackedProcessLauncher.start(new ProcessBuilder(
-                buildCommand(proot,guestRoot,guestWorkingDirectory,guestCommand))
-                .redirectErrorStream(true));
+        return start(buildCommand(proot, guestRoot, guestWorkingDirectory, guestCommand),
+                defaultHostTempDirectory());
     }
 
     public static Process start(File proot,File guestRoot,String guestWorkingDirectory,
                                 List<BindMount> binds,List<String> guestCommand) throws IOException {
-        return TrackedProcessLauncher.start(new ProcessBuilder(buildCommand(proot,guestRoot,guestWorkingDirectory,binds,guestCommand)).redirectErrorStream(true));
+        return start(buildCommand(proot, guestRoot, guestWorkingDirectory, binds, guestCommand),
+                defaultHostTempDirectory());
+    }
+
+    private static Process start(List<String> invocation, File hostTempDirectory) throws IOException {
+        ProcessBuilder builder = new ProcessBuilder(invocation).redirectErrorStream(true);
+        configureHostEnvironment(builder, hostTempDirectory);
+        return TrackedProcessLauncher.start(builder);
     }
 }

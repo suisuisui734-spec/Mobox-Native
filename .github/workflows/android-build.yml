@@ -13,6 +13,7 @@ permissions:
 jobs:
   assemble:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,7 +85,7 @@ jobs:
           sudo apt-get install -y bison patch python3 ninja-build cmake meson
           echo "/usr/bin" >> "$GITHUB_PATH"
       - name: Run unit tests
-        run: gradle --no-daemon :app:testOnlineDebugUnitTest :app:testBundledDebugUnitTest
+        run: gradle --no-daemon --console=plain --stacktrace :app:testOnlineDebugUnitTest :app:testBundledDebugUnitTest
       - name: Build online and bundled debug APKs
         run: gradle --no-daemon :app:assembleOnlineDebug :app:assembleBundledDebug
       - name: Prepare release files and checksums
@@ -130,6 +131,7 @@ jobs:
           path: release-assets/*
           if-no-files-found: error
           compression-level: 0
+
 
   publish-app-release:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
