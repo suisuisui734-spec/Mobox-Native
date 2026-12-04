@@ -50,14 +50,23 @@ install -m 0644 "$WORK/bundle/wine-rootfs/usr/share/doc/mobox-native/BUILD-INFO.
 # The guest rootfs trees also retain their distro package copyright notices.
 mkdir -p "$WORK/bundle/LICENSES"
 install -m 0644 "$WORK/proot/COPYING" "$WORK/bundle/LICENSES/PROOT-COPYING"
-install -m 0644 "$WORK/proot/TALLOC-COPYING" "$WORK/bundle/LICENSES/TALLOC-COPYING"
+# talloc's source archive does not ship a standalone COPYING file.
+# Preserve its declared SPDX license and canonical upstream source reference.
+cat > "$WORK/bundle/LICENSES/TALLOC-LICENSE.txt" <<'EOF'
+talloc 2.5.0
+SPDX-License-Identifier: LGPL-3.0-or-later
+Upstream source: https://www.samba.org/ftp/talloc/
+The talloc component is built statically into PRoot. Consult the upstream
+Samba talloc source distribution and its licensing metadata for the complete
+license terms.
+EOF
 install -m 0644 "$WORK/bundle/linux-rootfs/usr/share/doc/mobox-native/BOX64-LICENSE" "$WORK/bundle/LICENSES/BOX64-LICENSE"
 for notice in WINE-COPYING WINE-COPYING.LIB WINE-LICENSE; do
   if [[ -f "$WORK/bundle/wine-rootfs/usr/share/doc/mobox-native/$notice" ]]; then
     install -m 0644 "$WORK/bundle/wine-rootfs/usr/share/doc/mobox-native/$notice" "$WORK/bundle/LICENSES/$notice"
   fi
 done
-for notice in PROOT-COPYING TALLOC-COPYING BOX64-LICENSE; do
+for notice in PROOT-COPYING TALLOC-LICENSE.txt BOX64-LICENSE; do
   [[ -s "$WORK/bundle/LICENSES/$notice" ]] || { echo "Missing required license notice: $notice" >&2; exit 6; }
 done
 [[ -s "$WORK/bundle/LICENSES/WINE-COPYING" || -s "$WORK/bundle/LICENSES/WINE-LICENSE" ]] || {
