@@ -121,24 +121,53 @@ jobs:
           curl --fail --location --retry 3 --retry-all-errors "$BUNDLE_URL" -o dist/source/full-runtime.tar.zst
           test "$(stat -c '%s' dist/source/full-runtime.tar.zst)" = "$EXPECTED_SIZE"
           echo "$EXPECTED_SHA256  dist/source/full-runtime.tar.zst" | sha256sum --check -
-      - name: Extract only the existing Wine 11 guest rootfs
+      - name: Extract Wine 11 and add component manifest for the legacy bundle
         run: |
           set -euo pipefail
           mkdir -p work/full-runtime
-          tar --zstd -xf dist/source/full-runtime.tar.zst -C work/full-runtime wine-rootfs
-          ROOT="work/full-runtime/wine-rootfs"
+          tar --zstd -xf dist/source/full-runtime.tar.zst -C work/full-runtime \
+            wine-rootfs manifest.json WINE-BUILD-INFO.txt
+          ROOT="$GITHUB_WORKSPACE/work/full-runtime/wine-rootfs"
+          # The v0.1.0 composite bundle predates per-component Wine manifests.
+          # Verify the composite layout and pinned build provenance before adding one.
+          jq -e '.runtime_id == "mobox-native-full" and .runtime_version == "0.1.0" and .target_abi == "arm64-v8a" and .layout.wine_rootfs == "wine-rootfs"' \
+            work/full-runtime/manifest.json >/dev/null
+          grep -Fq 'Component: Wine 11.0 WoW64' work/full-runtime/WINE-BUILD-INFO.txt
+          grep -Fq 'wine-mirror/wine@db11d0fe6a169c457e23d007e20404643d067aa8' work/full-runtime/WINE-BUILD-INFO.txt
           test -x "$ROOT/usr/lib/wine/wine64"
-          test -s "$ROOT/mobox-runtime.json"
-          jq -e '.schema_version == 1 and .runtime_id == "wine11-wow64" and .runtime_version == "11.0" and .target_abi == "arm64-v8a"' "$ROOT/mobox-runtime.json" >/dev/null
           readelf -h "$ROOT/usr/lib/wine/wine64" | grep -Eiq 'Machine:.*(Advanced Micro Devices X86-64|x86-64)'
+          cat > "$ROOT/mobox-runtime.json" <<'JSON'
+          {
+            "schema_version": 1,
+            "runtime_id": "wine11-wow64",
+            "runtime_version": "11.0",
+            "target_abi": "arm64-v8a",
+            "guest_abi": "x86_64-linux-gnu",
+            "wine_architectures": ["i386", "x86_64"],
+            "wine_included": true,
+            "source_bundle": "Mobox Native v0.1.0"
+          }
+          JSON
+          jq -e '.schema_version == 1 and .runtime_id == "wine11-wow64" and .runtime_version == "11.0" and .target_abi == "arm64-v8a" and .guest_abi == "x86_64-linux-gnu"' \
+            "$ROOT/mobox-runtime.json" >/dev/null
       - name: Repackage Wine 11 as a standalone installable runtime
         run: |
           set -euo pipefail
-          tar --zstd --hard-dereference --numeric-owner --owner=0 --group=0 \
-            -cf dist/components/wine/mobox-wine11-wow64-x86_64.tar.zst \
-            -C work/full-runtime/wine-rootfs .
-          sha256sum dist/components/wine/mobox-wine11-wow64-x86_64.tar.zst \
-            | tee dist/components/wine/mobox-wine11-wow64-x86_64.tar.zst.sha256
+          ROOT="$GITHUB_WORKSPACE/work/full-runtime/wine-rootfs"
+          OUTPUT="$GITHUB_WORKSPACE/dist/components/wine/mobox-wine11-wow64-x86_64.tar.zst"
+          mkdir -p "$(dirname "$OUTPUT")"
+          # Do not archive "." or "./..." paths: RuntimeArchiveExtractor rejects
+          # dot path components to prevent traversal and ambiguous TAR entries.
+          (
+            cd "$ROOT"
+            find . -mindepth 1 -printf '%P\\0' |
+              tar --null -T - --zstd --hard-dereference --numeric-owner --owner=0 --group=0 -cf "$OUTPUT"
+          )
+          zstd -t "$OUTPUT"
+          tar --zstd -tf "$OUTPUT" | grep -Fxq 'usr/lib/wine/wine64'
+          tar --zstd -tf "$OUTPUT" | grep -Fxq 'mobox-runtime.json'
+          ! tar --zstd -tf "$OUTPUT" | grep -Eq '(^|/)\\.\\.?(/|$)'
+          sha256sum "$OUTPUT" | tee "$OUTPUT.sha256"
       - uses: actions/upload-artifact@v4
         with:
           name: component-wine11-wow64-x86_64
