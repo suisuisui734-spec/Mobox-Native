@@ -34,6 +34,13 @@ public class GraphicsCompatibilityTest {
         assertTrue(GraphicsCompatibility.hasVkd3dHostExtensionMarkers(probe));
     }
 
+    @Test public void acceptsPromotedMaintenance5OnVulkan14() {
+        String probe = "Vulkan physical devices: 1\\n"
+                + "GPU[0]: Mali-G57; api=1.4.0; maintenance5_extension=no";
+        assertTrue(GraphicsCompatibility.hasDxvk27HostFloor(probe));
+        assertTrue(GraphicsCompatibility.hasDxvk3HostApiFloor(probe));
+    }
+
     @Test public void rejectsInsufficientOrIncompleteGraphicsRequirementMarkers() {
         String vulkan11 = "Vulkan physical devices: 1\\n"
                 + "GPU[0]: Mali-G57; api=1.1.128; maintenance5_extension=no; "
