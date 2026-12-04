@@ -64,6 +64,12 @@ public final class WineProcessSupervisor {
 
     static Process start(Context context, ContainerConfig container, File executable,
                          File outputLog, EmbeddedX11Display.DisplayInfo display) throws Exception {
+        return start(context, container, executable, outputLog, display, null);
+    }
+
+    static Process start(Context context, ContainerConfig container, File executable,
+                         File outputLog, EmbeddedX11Display.DisplayInfo display,
+                         MoboxAudioSession.SessionInfo audio) throws Exception {
         if(container==null) throw new IllegalArgumentException("Container is required");
         if(!WinePrefixManager.STATE_READY.equals(WinePrefixManager.getState(context,container)))
             throw new IllegalStateException("Wine prefix has not been initialized");
@@ -74,7 +80,7 @@ public final class WineProcessSupervisor {
         String guestWorkingDirectory = guestWorkingDirectoryFor(relative);
         return startWineCommand(context,container,containerRoot,
                 java.util.Collections.singletonList("/container/"+relative),outputLog,display,
-                guestWorkingDirectory);
+                audio, guestWorkingDirectory);
     }
 
     static Process startWineCommand(Context context,ContainerConfig container,
@@ -105,6 +111,15 @@ public final class WineProcessSupervisor {
                                             List<String> wineArguments,File outputLog,
                                             EmbeddedX11Display.DisplayInfo display,
                                             String guestWorkingDirectory) throws Exception {
+        return startWineCommand(context, container, containerRoot, wineArguments, outputLog,
+                display, null, guestWorkingDirectory);
+    }
+
+    private static Process startWineCommand(Context context,ContainerConfig container,File containerRoot,
+                                            List<String> wineArguments,File outputLog,
+                                            EmbeddedX11Display.DisplayInfo display,
+                                            MoboxAudioSession.SessionInfo audio,
+                                            String guestWorkingDirectory) throws Exception {
         if(container==null) throw new IllegalArgumentException("Container is required");
         if(!RuntimeBundle.RUNTIME_ID.equals(container.runtimeId))
             throw new IllegalStateException("Container is not assigned to the Wine 11 composite runtime");
@@ -126,6 +141,13 @@ public final class WineProcessSupervisor {
         List<PRootLauncher.BindMount> binds=new ArrayList<>(Arrays.asList(
                 new PRootLauncher.BindMount(bundle.wineRoot(),"/wine-rootfs"),
                 new PRootLauncher.BindMount(containerRoot,"/container")));
+        if (audio != null) {
+            if (audio.directory == null || !audio.directory.isDirectory()
+                    || audio.ownerId == null || audio.ownerId.isEmpty()) {
+                throw new IllegalStateException("Embedded audio session is incomplete");
+            }
+            binds.add(new PRootLauncher.BindMount(audio.directory, MoboxAudioSession.GUEST_RUNTIME));
+        }
         if (display != null) {
             if (display.display == null || !display.display.matches("[0-9]{1,5}")
                     || !display.directory.isDirectory() || !display.authority.isFile()) {
@@ -158,6 +180,13 @@ public final class WineProcessSupervisor {
         env.put("BOX64_LD_LIBRARY_PATH",
                 "/wine-rootfs/lib/x86_64-linux-gnu:/wine-rootfs/usr/lib/x86_64-linux-gnu"
                 +":/wine-rootfs/usr/lib/wine/x86_64-unix:/wine-rootfs/usr/lib/wine");
+        if (audio != null) {
+            env.put("XDG_RUNTIME_DIR", MoboxAudioSession.GUEST_RUNTIME);
+            env.put("PIPEWIRE_RUNTIME_DIR", MoboxAudioSession.GUEST_RUNTIME);
+            env.put("PIPEWIRE_REMOTE", MoboxAudioSession.GUEST_RUNTIME + "/pipewire-0");
+            env.put("PULSE_RUNTIME_PATH", MoboxAudioSession.GUEST_RUNTIME);
+            env.put("PULSE_SERVER", "unix:" + MoboxAudioSession.GUEST_RUNTIME + "/pulse-native");
+        }
         if (display != null) {
             env.put("DISPLAY", ":" + display.display);
             env.put("XAUTHORITY", "/tmp/mobox-x11/Xauthority");
