@@ -8,7 +8,7 @@ import java.nio.file.Files;
 import static org.junit.Assert.*;
 
 public class ContainerManagerTest {
-    private Context context(File filesDir) {
+    private Context testContext(File filesDir) {
         return new ContextWrapper(null) {
             @Override public File getFilesDir() { return filesDir; }
         };
@@ -16,16 +16,16 @@ public class ContainerManagerTest {
 
     @Test public void createsListsReopensAndDeletesContainerWorkspace() throws Exception {
         File filesDir=Files.createTempDirectory("mobox-container-test").toFile();
-        Context context=context(filesDir);
-        ContainerConfig created=ContainerManager.create(context,"Smoke Test");
+        Context ctx=testContext(filesDir);
+        ContainerConfig created=ContainerManager.create(ctx,"Smoke Test");
 
         assertTrue(new File(filesDir,"containers/"+created.id+"/prefix").isDirectory());
-        assertEquals(created.id,ContainerManager.open(context,created.id).id);
-        assertEquals(1,ContainerManager.list(context).size());
+        assertEquals(created.id,ContainerManager.open(ctx,created.id).id);
+        assertEquals(1,ContainerManager.list(ctx).size());
         assertEquals(WinePrefixManager.STATE_PENDING,
-                WinePrefixManager.getState(context,created));
+                WinePrefixManager.getState(ctx,created));
 
-        assertTrue(ContainerManager.delete(context,created.id));
+        assertTrue(ContainerManager.delete(ctx,created.id));
         assertTrue(ContainerManager.list(context).isEmpty());
         try {
             ContainerManager.open(context,created.id);
@@ -38,7 +38,7 @@ public class ContainerManagerTest {
     @Test public void rejectsContainerPathTraversal() throws Exception {
         File filesDir=Files.createTempDirectory("mobox-container-test").toFile();
         try {
-            ContainerManager.open(context(filesDir),"../../outside");
+            ContainerManager.open(testContext(filesDir),"../../outside");
             fail("Invalid IDs must be rejected");
         } catch (IllegalArgumentException expected) {
             assertEquals("Invalid container ID",expected.getMessage());
