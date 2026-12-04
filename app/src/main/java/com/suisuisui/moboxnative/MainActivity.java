@@ -70,6 +70,7 @@ public final class MainActivity extends Activity {
         TextView status=text("DEVELOPMENT BUILD  •  WINE/BOX64 ENGINE NOT INTEGRATED",11,true); status.setGravity(Gravity.CENTER); status.setAlpha(.7f);
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2); bp.topMargin=dp(16); content.addView(status,bp);
         ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.addView(content); setContentView(scroll);
+        refreshSystemCore();
         refreshContainers();
         refreshEngineStatus();
     }
