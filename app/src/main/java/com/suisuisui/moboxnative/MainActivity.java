@@ -556,7 +556,8 @@ public final class MainActivity extends Activity {
 
         panel.addView(button("INITIALIZE WINE PREFIX", () -> worker.execute(() -> {
             try {
-                WinePrefixManager.initialize(this, cfg);
+                ContainerConfig current = ContainerManager.open(this, cfg.id);
+                WinePrefixManager.initialize(this, current);
                 runOnUiThread(() -> {
                     Toast.makeText(this, "Wine prefix initialized", Toast.LENGTH_LONG).show();
                     refreshContainers();
