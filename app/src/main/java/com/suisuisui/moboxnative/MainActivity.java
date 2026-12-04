@@ -1,22 +1,26 @@
 package com.suisuisui.moboxnative;
 
 import android.app.Activity;
-import android.content.Intent;
-import android.database.Cursor;
-import android.provider.OpenableColumns;
-import android.net.Uri;
 import android.app.AlertDialog;
 import android.app.ProgressDialog;
-import android.os.Bundle;
+import android.content.Intent;
+import android.database.Cursor;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.OpenableColumns;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -25,55 +29,327 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
-    private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private static final int BG = 0xFF0B1220;
+    private static final int SURFACE = 0xFF151F32;
+    private static final int SURFACE_ALT = 0xFF1B2940;
+    private static final int TEXT = 0xFFF2F6FF;
+    private static final int MUTED = 0xFF9BAAC3;
+    private static final int ACCENT = 0xFF55B9FF;
+    private static final int BLUE = 0xFF3478F6;
+
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private LinearLayout content;
+    private LinearLayout containerArea;
     private ContainerConfig pendingLaunchContainer;
     private TextView engineStatusText;
-    private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
-    private TextView text(String s,float size,boolean bold){
-        TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(0xFFEAF0FF);
-        if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD); return t;
+    private TextView runtimeStatusText;
+
+    private int dp(float v) {
+        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
     }
-    private void section(LinearLayout parent,String title,String desc){
-        LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16),dp(14),dp(16),dp(14)); card.setBackgroundColor(0xFF182235);
-        card.addView(text(title,17,true)); TextView d=text(desc,13,false); d.setAlpha(.8f);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(6); card.addView(d,p);
-        p=new LinearLayout.LayoutParams(-1,-2); p.bottomMargin=dp(12); parent.addView(card,p);
+
+    private GradientDrawable shape(int color, int radiusDp) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadius(dp(radiusDp));
+        return drawable;
     }
-    private Button button(String label,Runnable action){
-        Button b=new Button(this); b.setText(label); b.setOnClickListener(v->action.run()); return b;
+
+    private TextView text(String value, float size, boolean bold) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(TEXT);
+        view.setIncludeFontPadding(true);
+        if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return view;
     }
-    @Override protected void onCreate(Bundle state){
-        super.onCreate(state); getWindow().setStatusBarColor(0xFF101827); getWindow().setNavigationBarColor(0xFF101827);
-        content=new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(20),dp(28),dp(20),dp(20)); content.setBackgroundColor(0xFF101827);
-        content.addView(text("Mobox Native",27,true));
-        TextView sub=text("Standalone Windows compatibility shell for Android",13,false); sub.setAlpha(.75f);
-        LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2); sp.topMargin=dp(5); sp.bottomMargin=dp(24); content.addView(sub,sp);
-        section(content,"Game Library","Game launching will be enabled after the Wine and Box64 engine is integrated.");
-        section(content,"Containers","Create isolated container workspaces and configure display preferences.");
-        content.addView(button("＋  CREATE CONTAINER",this::createContainer));
-        content.addView(button("↻  REFRESH CONTAINERS",this::refreshContainers));
-        section(content,"Runtime Manager","Browse the online ARM64 runtime catalog and verify downloads in private app storage.");
-        content.addView(button("OPEN RUNTIME MANAGER",this::openRuntimeManager));
-        section(content,"Graphics & Input","Mali/Vulkan backend, DXVK/VKD3D, touch controls, keyboard and mouse integration remain engine work.");
-        section(content,"Engine readiness","Live diagnostics for the native bridge, Box64, Wine and process launcher. The app will not claim game support until every gate passes.");
-        engineStatusText=text("Checking engine components…",12,false);
-        content.addView(engineStatusText);
-        content.addView(button("REFRESH ENGINE STATUS",this::refreshEngineStatus));
-        TextView status=text("DEVELOPMENT BUILD  •  WINE/BOX64 ENGINE NOT INTEGRATED",11,true); status.setGravity(Gravity.CENTER); status.setAlpha(.7f);
-        LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2); bp.topMargin=dp(16); content.addView(status,bp);
-        ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.addView(content); setContentView(scroll);
+
+    private TextView muted(String value, float size) {
+        TextView view = text(value, size, false);
+        view.setTextColor(MUTED);
+        return view;
+    }
+
+    private LinearLayout verticalCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16), dp(15), dp(16), dp(15));
+        card.setBackground(shape(SURFACE, 20));
+        return card;
+    }
+
+    private void addCard(LinearLayout parent, View card, int bottomMargin) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = dp(bottomMargin);
+        parent.addView(card, params);
+    }
+
+    private void addGap(LinearLayout parent, int height) {
+        View gap = new View(this);
+        parent.addView(gap, new LinearLayout.LayoutParams(1, dp(height)));
+    }
+
+    private Button button(String label, Runnable action) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextColor(TEXT);
+        b.setTextSize(13);
+        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        b.setAllCaps(false);
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(dp(48));
+        b.setPadding(dp(14), dp(8), dp(14), dp(8));
+        b.setBackground(shape(BLUE, 14));
+        b.setStateListAnimator(null);
+        b.setOnClickListener(v -> action.run());
+        return b;
+    }
+
+    private void section(LinearLayout parent, String title, String desc) {
+        LinearLayout card = verticalCard();
+        card.addView(text(title, 16, true));
+        TextView description = muted(desc, 12);
+        description.setLineSpacing(dp(2), 1f);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(5);
+        card.addView(description, p);
+        addCard(parent, card, 12);
+    }
+
+    private LinearLayout brandHeader() {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+
+        ImageView mark = new ImageView(this);
+        mark.setImageResource(com.suisuisui.moboxnative.R.drawable.ic_mobox_symbol);
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(44), dp(44));
+        row.addView(mark, iconParams);
+
+        LinearLayout labels = new LinearLayout(this);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        TextView name = text("MOBOX NATIVE", 16, true);
+        TextView subtitle = muted("PC GAME ENVIRONMENT", 9);
+        subtitle.setLetterSpacing(0.12f);
+        labels.addView(name);
+        labels.addView(subtitle);
+        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        labelParams.leftMargin = dp(10);
+        row.addView(labels, labelParams);
+
+        TextView abi = text("ARM64", 10, true);
+        abi.setTextColor(ACCENT);
+        abi.setGravity(Gravity.CENTER);
+        abi.setPadding(dp(11), dp(7), dp(11), dp(7));
+        abi.setBackground(shape(0x222F9DFF, 30));
+        row.addView(abi);
+        return row;
+    }
+
+    private LinearLayout heroCard() {
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setPadding(dp(20), dp(19), dp(20), dp(19));
+        hero.setBackground(getDrawable(R.drawable.hero_cover));
+
+        TextView eyebrow = text("WINDOWS COMPATIBILITY • ANDROID", 9, true);
+        eyebrow.setTextColor(0xFFB8DFFF);
+        eyebrow.setLetterSpacing(0.08f);
+        hero.addView(eyebrow);
+
+        TextView headline = text("Your PC games,\non Android.", 29, true);
+        headline.setLineSpacing(dp(1), 1f);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-1, -2);
+        titleParams.topMargin = dp(12);
+        hero.addView(headline, titleParams);
+
+        TextView description = text(
+            "A standalone Mobox-style environment built around Wine 11 and Box64.",
+            12, false);
+        description.setTextColor(0xFFD6E7F8);
+        description.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams descParams = new LinearLayout.LayoutParams(-1, -2);
+        descParams.topMargin = dp(9);
+        hero.addView(description, descParams);
+
+        TextView runtimePill = text("WINE 11  •  BOX64  •  PRoot", 10, true);
+        runtimePill.setTextColor(TEXT);
+        runtimePill.setGravity(Gravity.CENTER);
+        runtimePill.setPadding(dp(12), dp(8), dp(12), dp(8));
+        runtimePill.setBackground(shape(0x334FC3FF, 30));
+        LinearLayout.LayoutParams pillParams = new LinearLayout.LayoutParams(-2, -2);
+        pillParams.topMargin = dp(16);
+        hero.addView(runtimePill, pillParams);
+        return hero;
+    }
+
+    private void addSectionTitle(String title, String subtitle) {
+        TextView heading = text(title, 17, true);
+        content.addView(heading);
+        TextView desc = muted(subtitle, 11);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(4);
+        p.bottomMargin = dp(11);
+        content.addView(desc, p);
+    }
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        getWindow().getDecorView().setSystemUiVisibility(0);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(BG);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(18), dp(20), dp(18), dp(24));
+
+        addCard(content, brandHeader(), 18);
+        addCard(content, heroCard(), 18);
+
+        LinearLayout library = verticalCard();
+        LinearLayout libraryTop = new LinearLayout(this);
+        libraryTop.setGravity(Gravity.CENTER_VERTICAL);
+        TextView libraryTitle = text("Game Library", 17, true);
+        libraryTop.addView(libraryTitle, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView experimental = text("ENGINE GATED", 9, true);
+        experimental.setTextColor(0xFFFFD28A);
+        experimental.setPadding(dp(8), dp(5), dp(8), dp(5));
+        experimental.setBackground(shape(0x33FFB547, 30));
+        libraryTop.addView(experimental);
+        library.addView(libraryTop);
+        TextView libraryDesc = muted(
+            "Choose a container and add a Windows .exe. Launching stays locked until the engine passes its readiness checks.",
+            12);
+        libraryDesc.setLineSpacing(dp(2), 1f);
+        LinearLayout.LayoutParams libraryDescParams = new LinearLayout.LayoutParams(-1, -2);
+        libraryDescParams.topMargin = dp(7);
+        library.addView(libraryDesc, libraryDescParams);
+        Button addGame = button("＋  ADD WINDOWS GAME", this::openGameLibrary);
+        LinearLayout.LayoutParams addGameParams = new LinearLayout.LayoutParams(-1, -2);
+        addGameParams.topMargin = dp(13);
+        library.addView(addGame, addGameParams);
+        addCard(content, library, 18);
+
+        LinearLayout quick = verticalCard();
+        quick.addView(text("Quick Actions", 16, true));
+        TextView quickDesc = muted("Manage your isolated Windows environments.", 12);
+        LinearLayout.LayoutParams quickDescParams = new LinearLayout.LayoutParams(-1, -2);
+        quickDescParams.topMargin = dp(4);
+        quick.addView(quickDesc, quickDescParams);
+
+        LinearLayout quickRow = new LinearLayout(this);
+        quickRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button create = button("＋  CREATE CONTAINER", this::createContainer);
+        Button refresh = button("↻  REFRESH", this::refreshContainers);
+        refresh.setBackground(shape(SURFACE_ALT, 14));
+        LinearLayout.LayoutParams q1 = new LinearLayout.LayoutParams(0, -2, 1f);
+        q1.rightMargin = dp(6);
+        LinearLayout.LayoutParams q2 = new LinearLayout.LayoutParams(0, -2, 1f);
+        q2.leftMargin = dp(6);
+        quickRow.addView(create, q1);
+        quickRow.addView(refresh, q2);
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
+        rowParams.topMargin = dp(13);
+        quick.addView(quickRow, rowParams);
+        addCard(content, quick, 18);
+
+        containerArea = new LinearLayout(this);
+        containerArea.setOrientation(LinearLayout.VERTICAL);
+        content.addView(containerArea);
+
+        LinearLayout runtime = verticalCard();
+        runtime.addView(text("Runtime Manager", 16, true));
+        runtime.addView(muted("Bundled Wine 11 runtime and package verification.", 12));
+        runtimeStatusText = muted("Checking runtime installation…", 11);
+        LinearLayout.LayoutParams runtimeStatusParams = new LinearLayout.LayoutParams(-1, -2);
+        runtimeStatusParams.topMargin = dp(9);
+        runtime.addView(runtimeStatusText, runtimeStatusParams);
+        Button runtimeButton = button("OPEN RUNTIME MANAGER", this::openRuntimeManager);
+        LinearLayout.LayoutParams runtimeButtonParams = new LinearLayout.LayoutParams(-1, -2);
+        runtimeButtonParams.topMargin = dp(12);
+        runtime.addView(runtimeButton, runtimeButtonParams);
+        addCard(content, runtime, 12);
+
+        LinearLayout desktop = verticalCard();
+        LinearLayout desktopRow = new LinearLayout(this);
+        desktopRow.setGravity(Gravity.CENTER_VERTICAL);
+        desktopRow.addView(text("Desktop Mode", 16, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView optional = text("OPTIONAL • PLANNED", 9, true);
+        optional.setTextColor(ACCENT);
+        optional.setPadding(dp(9), dp(6), dp(9), dp(6));
+        optional.setBackground(shape(0x223A9CFF, 30));
+        desktopRow.addView(optional);
+        desktop.addView(desktopRow);
+        TextView desktopDesc = muted(
+            "A desktop-style session is intended as an optional workspace. Direct game launch remains the primary design.",
+            12);
+        desktopDesc.setLineSpacing(dp(2), 1f);
+        LinearLayout.LayoutParams desktopDescParams = new LinearLayout.LayoutParams(-1, -2);
+        desktopDescParams.topMargin = dp(7);
+        desktop.addView(desktopDesc, desktopDescParams);
+        addCard(content, desktop, 12);
+
+        LinearLayout engine = verticalCard();
+        engine.addView(text("Engine Diagnostics", 16, true));
+        engineStatusText = muted("Checking PRoot, Box64, Wine and launcher…", 11);
+        engineStatusText.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams engineParams = new LinearLayout.LayoutParams(-1, -2);
+        engineParams.topMargin = dp(8);
+        engine.addView(engineStatusText, engineParams);
+        Button diagnostics = button("REFRESH ENGINE STATUS", this::refreshEngineStatus);
+        diagnostics.setBackground(shape(SURFACE_ALT, 14));
+        LinearLayout.LayoutParams diagnosticsParams = new LinearLayout.LayoutParams(-1, -2);
+        diagnosticsParams.topMargin = dp(12);
+        engine.addView(diagnostics, diagnosticsParams);
+        addCard(content, engine, 18);
+
+        TextView footer = muted("MOBOX NATIVE  •  DEVELOPMENT BUILD", 9);
+        footer.setGravity(Gravity.CENTER);
+        footer.setLetterSpacing(0.08f);
+        content.addView(footer);
+
+        scroll.addView(content);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        setContentView(root);
+
         refreshContainers();
         refreshEngineStatus();
-        if(BuildConfig.BUNDLED_RUNTIME) installBundledRuntimeOnFirstLaunch();
+        refreshRuntimeStatus();
+        if (BuildConfig.BUNDLED_RUNTIME) installBundledRuntimeOnFirstLaunch();
     }
-    private void installBundledRuntimeOnFirstLaunch(){
+
+    private void refreshRuntimeStatus() {
+        worker.execute(() -> {
+            boolean installed = RuntimeBundle.find(this) != null;
+            runOnUiThread(() -> {
+                if (isFinishing() || runtimeStatusText == null) return;
+                runtimeStatusText.setText(installed
+                    ? "●  Full Wine 11 runtime detected in app storage"
+                    : "○  Full Wine 11 runtime not detected yet");
+                runtimeStatusText.setTextColor(installed ? 0xFF79D6A1 : MUTED);
+            });
+        });
+    }
+
+    private void installBundledRuntimeOnFirstLaunch() {
         final RuntimeCatalog.PackageEntry entry;
-        try{entry=RuntimeCatalog.bundledFullRuntime();}
-        catch(Exception ex){Toast.makeText(this,"Bundled runtime metadata error: "+ex.getMessage(),Toast.LENGTH_LONG).show();return;}
-        ProgressDialog progress=new ProgressDialog(this);
+        try {
+            entry = RuntimeCatalog.bundledFullRuntime();
+        } catch (Exception ex) {
+            Toast.makeText(this, "Bundled runtime metadata error: " + ex.getMessage(), Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        ProgressDialog progress = new ProgressDialog(this);
         progress.setTitle("Preparing Mobox Native");
         progress.setMessage("Checking bundled Wine 11 runtime…");
         progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
@@ -82,198 +358,349 @@ public final class MainActivity extends Activity {
         progress.setCancelable(false);
         progress.setCanceledOnTouchOutside(false);
         progress.show();
-        worker.execute(()->{
-            try{
-                File runtimeRoot=RuntimeInstaller.installBundled(this,entry,getAssets().open("mobox-native-full-arm64-wine11.tar.zst"),
-                    (stage,current,total)->runOnUiThread(()->{
-                        if(isFinishing() || !progress.isShowing())return;
+
+        worker.execute(() -> {
+            try {
+                File runtimeRoot = RuntimeInstaller.installBundled(this, entry,
+                    getAssets().open("mobox-native-full-arm64-wine11.tar.zst"),
+                    (stage, current, total) -> runOnUiThread(() -> {
+                        if (isFinishing() || !progress.isShowing()) return;
                         progress.setMessage(stage);
-                        if(total>0){
+                        if (total > 0) {
                             progress.setIndeterminate(false);
-                            int percent=(int)Math.min(100,Math.max(0,(current*100L)/total));
-                            progress.setProgress(percent*10);
-                            progress.setMessage(stage+"\n"+formatMegabytes(current)+" / "+formatMegabytes(total)+" MB  •  "+percent+"%");
-                        }else progress.setIndeterminate(true);
+                            int percent = (int) Math.min(100, Math.max(0, (current * 100L) / total));
+                            progress.setProgress(percent * 10);
+                            progress.setMessage(stage + "\n" + formatMegabytes(current) + " / "
+                                + formatMegabytes(total) + " MB  •  " + percent + "%");
+                        } else {
+                            progress.setIndeterminate(true);
+                        }
                     }));
-                for(ContainerConfig cfg:ContainerManager.list(this))
-                    if(cfg.runtimeId==null || cfg.runtimeId.isEmpty()) ContainerManager.assignFullRuntime(this,cfg);
-                runOnUiThread(()->{
-                    if(progress.isShowing())progress.dismiss();
-                    if(!isFinishing()){
-                        Toast.makeText(this,"Wine 11 runtime is ready: "+runtimeRoot.getAbsolutePath(),Toast.LENGTH_LONG).show();
+                for (ContainerConfig cfg : ContainerManager.list(this)) {
+                    if (cfg.runtimeId == null || cfg.runtimeId.isEmpty())
+                        ContainerManager.assignFullRuntime(this, cfg);
+                }
+                runOnUiThread(() -> {
+                    if (progress.isShowing()) progress.dismiss();
+                    if (!isFinishing()) {
+                        Toast.makeText(this, "Wine 11 runtime is ready: " + runtimeRoot.getAbsolutePath(),
+                            Toast.LENGTH_LONG).show();
                         refreshContainers();
                         refreshEngineStatus();
+                        refreshRuntimeStatus();
                     }
                 });
-            }catch(Exception ex){
-                runOnUiThread(()->{
-                    if(progress.isShowing())progress.dismiss();
-                    if(!isFinishing())new AlertDialog.Builder(this).setTitle("Bundled runtime setup failed")
-                        .setMessage(ex.getMessage()==null?"Unknown runtime setup error":ex.getMessage())
-                        .setPositiveButton("OK",null).show();
+            } catch (Exception ex) {
+                runOnUiThread(() -> {
+                    if (progress.isShowing()) progress.dismiss();
+                    if (!isFinishing()) new AlertDialog.Builder(this)
+                        .setTitle("Bundled runtime setup failed")
+                        .setMessage(ex.getMessage() == null ? "Unknown runtime setup error" : ex.getMessage())
+                        .setPositiveButton("OK", null).show();
                 });
             }
         });
     }
-    private static String formatMegabytes(long bytes){
-        return String.format(java.util.Locale.ROOT,"%.1f",bytes/(1024.0*1024.0));
+
+    private static String formatMegabytes(long bytes) {
+        return String.format(java.util.Locale.ROOT, "%.1f", bytes / (1024.0 * 1024.0));
     }
-    private void createContainer(){
-        EditText input=new EditText(this); input.setSingleLine(true); input.setHint("Container name");
-        input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        new AlertDialog.Builder(this).setTitle("Create container").setMessage("A private workspace and empty Wine-prefix directory will be created.")
-            .setView(input).setNegativeButton("Cancel",null).setPositiveButton("Create",(d,w)->{
-                String name=input.getText().toString().trim();
-                worker.execute(()->{try{ContainerManager.create(this,name); runOnUiThread(()->{Toast.makeText(this,"Container workspace created",Toast.LENGTH_SHORT).show();refreshContainers();});}
-                    catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Create failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}});
+
+    private void createContainer() {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setHint("Container name");
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        new AlertDialog.Builder(this).setTitle("Create container")
+            .setMessage("A private workspace and empty Wine-prefix directory will be created.")
+            .setView(input).setNegativeButton("Cancel", null).setPositiveButton("Create", (d, w) -> {
+                String name = input.getText().toString().trim();
+                worker.execute(() -> {
+                    try {
+                        ContainerManager.create(this, name);
+                        runOnUiThread(() -> {
+                            Toast.makeText(this, "Container workspace created", Toast.LENGTH_SHORT).show();
+                            refreshContainers();
+                        });
+                    } catch (Exception e) {
+                        runOnUiThread(() -> Toast.makeText(this, "Create failed: " + e.getMessage(),
+                            Toast.LENGTH_LONG).show());
+                    }
+                });
             }).show();
     }
-    private void refreshContainers(){
-        worker.execute(()->{try{List<ContainerConfig> list=ContainerManager.list(this); runOnUiThread(()->renderContainers(list));}
-            catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Container list error: "+e.getMessage(),Toast.LENGTH_LONG).show());}});
-    }
-    private void renderContainers(List<ContainerConfig> list){
-        if(isFinishing())return;
-        // Rebuild only the dynamic container area, leaving static sections intact.
-        if(containerArea!=null) content.removeView(containerArea);
-        containerArea=new LinearLayout(this); containerArea.setOrientation(LinearLayout.VERTICAL);
-        containerArea.addView(text("YOUR CONTAINERS  ("+list.size()+")",14,true));
-        if(list.isEmpty()) containerArea.addView(text("No containers yet.",13,false));
-        for(ContainerConfig cfg:list){
-            Button item=button(cfg.name+"  •  "+cfg.width+"×"+cfg.height,()->showContainer(cfg));
-            containerArea.addView(item);
-        }
-        int insertAt=3;
-        content.addView(containerArea,Math.min(insertAt,content.getChildCount()));
-    }
-    private LinearLayout containerArea;
-    private void showContainer(ContainerConfig cfg){
-        LinearLayout panel=new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(20),dp(8),dp(20),dp(4));
-        TextView details=text("Name: "+cfg.name+"\\nResolution: "+cfg.width+" × "+cfg.height
-            +"\\nGraphics: "+cfg.graphicsBackend+"\\nRuntime: "+(cfg.runtimeId.isEmpty()?"Not assigned":cfg.runtimeId)
-            +"\\nPrefix: "+(cfg.runtimeId.isEmpty()?"Runtime not assigned":"Check prefix status"),15,false);
-        panel.addView(details);
-        TextView hint=text("Choose an action below.",13,false);
-        hint.setAlpha(.75f);
-        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);
-        hp.topMargin=dp(14); hp.bottomMargin=dp(6); panel.addView(hint,hp);
 
-        Button assign=button("ASSIGN FULL RUNTIME",()->worker.execute(()->{
-            try{
-                ContainerManager.assignFullRuntime(this,cfg);
-                runOnUiThread(()->{Toast.makeText(this,"Runtime assigned to "+cfg.name,Toast.LENGTH_SHORT).show();refreshContainers();});
-            }catch(Exception ex){
-                runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Runtime assignment failed")
-                    .setMessage(ex.getMessage()).setPositiveButton("OK",null).show());
+    private void refreshContainers() {
+        worker.execute(() -> {
+            try {
+                List<ContainerConfig> list = ContainerManager.list(this);
+                runOnUiThread(() -> renderContainers(list));
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(this, "Container list error: " + e.getMessage(),
+                    Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    private void renderContainers(List<ContainerConfig> list) {
+        if (isFinishing() || containerArea == null) return;
+        containerArea.removeAllViews();
+        addSectionTitle("Your Containers  (" + list.size() + ")",
+            "Each container has its own private workspace and settings.");
+        if (list.isEmpty()) {
+            LinearLayout empty = verticalCard();
+            empty.addView(text("No containers yet", 15, true));
+            empty.addView(muted("Create a container to prepare an isolated Windows environment.", 12));
+            addCard(containerArea, empty, 14);
+        }
+        for (ContainerConfig cfg : list) {
+            LinearLayout item = verticalCard();
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            TextView name = text(cfg.name, 15, true);
+            row.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView size = text(cfg.width + " × " + cfg.height, 10, true);
+            size.setTextColor(ACCENT);
+            row.addView(size);
+            item.addView(row);
+            TextView runtime = muted(
+                (cfg.runtimeId == null || cfg.runtimeId.isEmpty()) ? "Runtime not assigned" : "Wine 11 runtime assigned",
+                11);
+            LinearLayout.LayoutParams runtimeParams = new LinearLayout.LayoutParams(-1, -2);
+            runtimeParams.topMargin = dp(5);
+            item.addView(runtime, runtimeParams);
+            Button open = button("MANAGE CONTAINER  →", () -> showContainer(cfg));
+            open.setBackground(shape(SURFACE_ALT, 13));
+            LinearLayout.LayoutParams openParams = new LinearLayout.LayoutParams(-1, -2);
+            openParams.topMargin = dp(11);
+            item.addView(open, openParams);
+            addCard(containerArea, item, 10);
+        }
+    }
+
+    private void showContainer(ContainerConfig cfg) {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(16), dp(8), dp(16), dp(4));
+        TextView details = text("Name: " + cfg.name + "\nResolution: " + cfg.width + " × " + cfg.height
+            + "\nGraphics: " + cfg.graphicsBackend + "\nRuntime: "
+            + ((cfg.runtimeId == null || cfg.runtimeId.isEmpty()) ? "Not assigned" : cfg.runtimeId)
+            + "\nPrefix: " + ((cfg.runtimeId == null || cfg.runtimeId.isEmpty())
+                ? "Runtime not assigned" : "Check prefix status"), 14, false);
+        panel.addView(details);
+        TextView hint = muted("Choose an action below.", 12);
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
+        hp.topMargin = dp(14);
+        hp.bottomMargin = dp(6);
+        panel.addView(hint, hp);
+
+        panel.addView(button("ASSIGN FULL RUNTIME", () -> worker.execute(() -> {
+            try {
+                ContainerManager.assignFullRuntime(this, cfg);
+                runOnUiThread(() -> {
+                    Toast.makeText(this, "Runtime assigned to " + cfg.name, Toast.LENGTH_SHORT).show();
+                    refreshContainers();
+                });
+            } catch (Exception ex) {
+                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Runtime assignment failed")
+                    .setMessage(ex.getMessage()).setPositiveButton("OK", null).show());
+            }
+        })));
+
+        panel.addView(button("INITIALIZE WINE PREFIX", () -> worker.execute(() -> {
+            try {
+                WinePrefixManager.initialize(this, cfg);
+                runOnUiThread(() -> {
+                    Toast.makeText(this, "Wine prefix initialized", Toast.LENGTH_LONG).show();
+                    refreshContainers();
+                });
+            } catch (Exception ex) {
+                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Wine initialization failed")
+                    .setMessage(ex.getMessage()).setPositiveButton("OK", null).show());
+            }
+        })));
+
+        panel.addView(button("SELECT WINDOWS EXE", () -> {
+            EngineStatus.Report report = EngineStatus.inspect(this);
+            if (!report.ready()) {
+                new AlertDialog.Builder(this).setTitle("Game launcher is not ready")
+                    .setMessage(report.detail).setPositiveButton("OK", null).show();
+            } else {
+                selectWindowsGame(cfg);
             }
         }));
-        panel.addView(assign);
-        Button initialize=button("INITIALIZE WINE PREFIX",()->worker.execute(()->{
-            try{
-                WinePrefixManager.initialize(this,cfg);
-                runOnUiThread(()->{Toast.makeText(this,"Wine prefix initialized",Toast.LENGTH_LONG).show();refreshContainers();});
-            }catch(Exception ex){
-                runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Wine initialization failed")
-                    .setMessage(ex.getMessage()).setPositiveButton("OK",null).show());
-            }
-        }));
-        panel.addView(initialize);
-        Button launch=button("SELECT WINDOWS EXE",()->selectWindowsGame(cfg));
-        panel.addView(launch);
-        Button delete=button("DELETE CONTAINER",()->new AlertDialog.Builder(this).setTitle("Delete "+cfg.name+"?")
+
+        panel.addView(button("DELETE CONTAINER", () -> new AlertDialog.Builder(this)
+            .setTitle("Delete " + cfg.name + "?")
             .setMessage("Container metadata and its private files will be permanently deleted.")
-            .setNegativeButton("Cancel",null).setPositiveButton("Delete",(dd,ww)->worker.execute(()->{
-                try{
-                    ContainerManager.delete(this,cfg.id);
-                    runOnUiThread(()->{Toast.makeText(this,"Container deleted",Toast.LENGTH_SHORT).show();refreshContainers();});
-                }catch(Exception ex){
-                    runOnUiThread(()->Toast.makeText(this,"Delete failed: "+ex.getMessage(),Toast.LENGTH_LONG).show());
+            .setNegativeButton("Cancel", null).setPositiveButton("Delete", (dd, ww) -> worker.execute(() -> {
+                try {
+                    ContainerManager.delete(this, cfg.id);
+                    runOnUiThread(() -> {
+                        Toast.makeText(this, "Container deleted", Toast.LENGTH_SHORT).show();
+                        refreshContainers();
+                    });
+                } catch (Exception ex) {
+                    runOnUiThread(() -> Toast.makeText(this, "Delete failed: " + ex.getMessage(),
+                        Toast.LENGTH_LONG).show());
                 }
-            })).show());
-        panel.addView(delete);
+            })).show()));
 
         new AlertDialog.Builder(this).setTitle(cfg.name).setView(panel)
-            .setNegativeButton("CLOSE",null).show();
+            .setNegativeButton("CLOSE", null).show();
     }
-    private void selectWindowsGame(ContainerConfig cfg){
-        pendingLaunchContainer=cfg;
-        Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        pick.addCategory(Intent.CATEGORY_OPENABLE);
-        pick.setType("*/*");
-        startActivityForResult(pick,4102);
-    }
-    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
-        super.onActivityResult(requestCode,resultCode,data);
-        if(requestCode!=4102 || resultCode!=RESULT_OK || data==null || data.getData()==null || pendingLaunchContainer==null)return;
-        ContainerConfig cfg=pendingLaunchContainer; pendingLaunchContainer=null;
-        Uri uri=data.getData();
-        worker.execute(()->{
-            try{
-                String displayName=null;
-                try(Cursor cursor=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
-                    if(cursor!=null && cursor.moveToFirst())
-                        displayName=cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME));
-                }
-                if(displayName==null || !displayName.toLowerCase(java.util.Locale.ROOT).endsWith(".exe"))
-                    throw new IllegalArgumentException("The selected document is not a Windows .exe file");
-                File dir=new File(new File(new File(getFilesDir(),"containers"),cfg.id),"games");
-                if(!dir.isDirectory() && !dir.mkdirs())throw new IllegalStateException("Cannot create game library");
-                File exe=new File(dir,"selected-game.exe");
-                try(InputStream in=getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(exe,false)){
-                    if(in==null)throw new IllegalStateException("Cannot read selected file");
-                    byte[] buffer=new byte[65536];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
-                    out.getFD().sync();
-                }
-                WindowsGameLauncher.LaunchResult launched=WindowsGameLauncher.launch(this,cfg,exe);
-                runOnUiThread(()->Toast.makeText(this,"Wine process started. Log: "+launched.logFile.getAbsolutePath(),Toast.LENGTH_LONG).show());
-                Thread monitor=new Thread(()->{
-                    try{
-                        int exitCode=launched.process.waitFor();
-                        runOnUiThread(()->Toast.makeText(this,"Windows process ended (exit "+exitCode+"). Log: "+launched.logFile.getAbsolutePath(),Toast.LENGTH_LONG).show());
-                    }catch(InterruptedException interrupted){Thread.currentThread().interrupt();}
-                },"Mobox-Wine-Process-Monitor");
-                monitor.start();
-            }catch(Exception ex){
-                runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Windows game launch unavailable")
-                    .setMessage(ex.getMessage()).setPositiveButton("OK",null).show());
+
+    private void openGameLibrary() {
+        EngineStatus.Report report = EngineStatus.inspect(this);
+        if (!report.ready()) {
+            new AlertDialog.Builder(this).setTitle("Game launcher is not ready")
+                .setMessage("The game library is visible, but launching is disabled until every engine check passes.\n\n"
+                    + report.detail)
+                .setPositiveButton("OK", null).show();
+            return;
+        }
+        worker.execute(() -> {
+            try {
+                List<ContainerConfig> list = ContainerManager.list(this);
+                runOnUiThread(() -> {
+                    if (list.isEmpty()) {
+                        new AlertDialog.Builder(this).setTitle("No containers")
+                            .setMessage("Create a container before adding a Windows game.")
+                            .setPositiveButton("CREATE", (d, w) -> createContainer())
+                            .setNegativeButton("CANCEL", null).show();
+                        return;
+                    }
+                    String[] names = new String[list.size()];
+                    for (int i = 0; i < list.size(); i++) names[i] = list.get(i).name;
+                    new AlertDialog.Builder(this).setTitle("Choose a container")
+                        .setItems(names, (d, which) -> selectWindowsGame(list.get(which)))
+                        .setNegativeButton("CANCEL", null).show();
+                });
+            } catch (Exception ex) {
+                runOnUiThread(() -> Toast.makeText(this, ex.getMessage(), Toast.LENGTH_LONG).show());
             }
         });
     }
-    private void refreshEngineStatus(){
-        worker.execute(()->{
-            EngineStatus.Report report=EngineStatus.inspect(this);
-            GraphicsCompatibility.Report graphics=GraphicsCompatibility.inspect(this);
-            runOnUiThread(()->{
-                if(isFinishing() || engineStatusText==null)return;
-                engineStatusText.setText((report.ready()?"ENGINE READY":"ENGINE NOT READY")
-                    +"\n"+report.detail+"\nGraphics: "+graphics.detail);
+
+    private void selectWindowsGame(ContainerConfig cfg) {
+        pendingLaunchContainer = cfg;
+        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        pick.setType("*/*");
+        startActivityForResult(pick, 4102);
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != 4102 || resultCode != RESULT_OK || data == null
+            || data.getData() == null || pendingLaunchContainer == null) return;
+        ContainerConfig cfg = pendingLaunchContainer;
+        pendingLaunchContainer = null;
+        Uri uri = data.getData();
+        worker.execute(() -> {
+            try {
+                String displayName = null;
+                try (Cursor cursor = getContentResolver().query(uri,
+                    new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                    if (cursor != null && cursor.moveToFirst())
+                        displayName = cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME));
+                }
+                if (displayName == null || !displayName.toLowerCase(java.util.Locale.ROOT).endsWith(".exe"))
+                    throw new IllegalArgumentException("The selected document is not a Windows .exe file");
+
+                File dir = new File(new File(new File(getFilesDir(), "containers"), cfg.id), "games");
+                if (!dir.isDirectory() && !dir.mkdirs())
+                    throw new IllegalStateException("Cannot create game library");
+                File exe = new File(dir, "selected-game.exe");
+                try (InputStream in = getContentResolver().openInputStream(uri);
+                     FileOutputStream out = new FileOutputStream(exe, false)) {
+                    if (in == null) throw new IllegalStateException("Cannot read selected file");
+                    byte[] buffer = new byte[65536];
+                    int n;
+                    while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+                    out.getFD().sync();
+                }
+
+                WindowsGameLauncher.LaunchResult launched = WindowsGameLauncher.launch(this, cfg, exe);
+                runOnUiThread(() -> Toast.makeText(this,
+                    "Wine process started. Log: " + launched.logFile.getAbsolutePath(),
+                    Toast.LENGTH_LONG).show());
+                Thread monitor = new Thread(() -> {
+                    try {
+                        int exitCode = launched.process.waitFor();
+                        runOnUiThread(() -> Toast.makeText(this,
+                            "Windows process ended (exit " + exitCode + "). Log: "
+                                + launched.logFile.getAbsolutePath(), Toast.LENGTH_LONG).show());
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                    }
+                }, "Mobox-Wine-Process-Monitor");
+                monitor.start();
+            } catch (Exception ex) {
+                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Windows game launch unavailable")
+                    .setMessage(ex.getMessage()).setPositiveButton("OK", null).show());
+            }
+        });
+    }
+
+    private void refreshEngineStatus() {
+        worker.execute(() -> {
+            EngineStatus.Report report = EngineStatus.inspect(this);
+            GraphicsCompatibility.Report graphics = GraphicsCompatibility.inspect(this);
+            runOnUiThread(() -> {
+                if (isFinishing() || engineStatusText == null) return;
+                engineStatusText.setText((report.ready() ? "ENGINE READY" : "ENGINE NOT READY")
+                    + "\n" + report.detail + "\nGraphics: " + graphics.detail);
+                engineStatusText.setTextColor(report.ready() ? 0xFF79D6A1 : 0xFFFFC47D);
             });
         });
     }
-    private void openRuntimeManager(){
-        AlertDialog loading=new AlertDialog.Builder(this).setTitle("Runtime Manager").setMessage("Loading online catalog…").setNegativeButton("Close",null).create();
+
+    private void openRuntimeManager() {
+        AlertDialog loading = new AlertDialog.Builder(this).setTitle("Runtime Manager")
+            .setMessage("Loading online catalog…").setNegativeButton("Close", null).create();
         loading.show();
-        worker.execute(()->{try{
-            List<RuntimeCatalog.PackageEntry> entries=RuntimeRepository.fetch();
-            runOnUiThread(()->{if(isFinishing())return;loading.dismiss();
-                if(entries.isEmpty()){new AlertDialog.Builder(this).setTitle("Runtime Manager")
-                    .setMessage("Catalog connected, but no verified runtime packages are published yet.")
-                    .setPositiveButton("OK",null).show();return;}
-                String[] names=new String[entries.size()];
-                for(int i=0;i<entries.size();i++){RuntimeCatalog.PackageEntry e=entries.get(i);
-                    names[i]=e.displayName+" • "+e.version+" • "+(e.sizeBytes/(1024*1024))+" MB"+(RuntimeInstaller.isInstalled(this,e)?" ✓ Installed":"");}
-                new AlertDialog.Builder(this).setTitle("Available ARM64 runtimes").setItems(names,(dialog,which)->install(entries.get(which))).setNegativeButton("Close",null).show();
-            });
-        }catch(Exception ex){runOnUiThread(()->{if(!isFinishing()){loading.dismiss();Toast.makeText(this,"Catalog error: "+ex.getMessage(),Toast.LENGTH_LONG).show();}});}});
+        worker.execute(() -> {
+            try {
+                List<RuntimeCatalog.PackageEntry> entries = RuntimeRepository.fetch();
+                runOnUiThread(() -> {
+                    if (isFinishing()) return;
+                    loading.dismiss();
+                    if (entries.isEmpty()) {
+                        new AlertDialog.Builder(this).setTitle("Runtime Manager")
+                            .setMessage("Catalog connected, but no verified runtime packages are published yet.")
+                            .setPositiveButton("OK", null).show();
+                        return;
+                    }
+                    String[] names = new String[entries.size()];
+                    for (int i = 0; i < entries.size(); i++) {
+                        RuntimeCatalog.PackageEntry e = entries.get(i);
+                        names[i] = e.displayName + " • " + e.version + " • "
+                            + (e.sizeBytes / (1024 * 1024)) + " MB"
+                            + (RuntimeInstaller.isInstalled(this, e) ? " ✓ Installed" : "");
+                    }
+                    new AlertDialog.Builder(this).setTitle("Available ARM64 runtimes")
+                        .setItems(names, (dialog, which) -> install(entries.get(which)))
+                        .setNegativeButton("Close", null).show();
+                });
+            } catch (Exception ex) {
+                runOnUiThread(() -> {
+                    if (!isFinishing()) {
+                        loading.dismiss();
+                        Toast.makeText(this, "Catalog error: " + ex.getMessage(), Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        });
     }
-    private void install(RuntimeCatalog.PackageEntry entry){
-        new AlertDialog.Builder(this).setTitle("Install "+entry.displayName)
-            .setMessage("Download "+entry.version+" ("+(entry.sizeBytes/(1024*1024))+" MB), verify SHA-256, and extract the runtime?")
-            .setNegativeButton("Cancel",null).setPositiveButton("Download",(d,w)->{
-                ProgressDialog progress=new ProgressDialog(this);
-                progress.setTitle("Installing "+entry.displayName);
+
+    private void install(RuntimeCatalog.PackageEntry entry) {
+        new AlertDialog.Builder(this).setTitle("Install " + entry.displayName)
+            .setMessage("Download " + entry.version + " (" + (entry.sizeBytes / (1024 * 1024))
+                + " MB), verify SHA-256, and extract the runtime?")
+            .setNegativeButton("Cancel", null).setPositiveButton("Download", (d, w) -> {
+                ProgressDialog progress = new ProgressDialog(this);
+                progress.setTitle("Installing " + entry.displayName);
                 progress.setMessage("Preparing download…");
                 progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
                 progress.setMax(1000);
@@ -282,36 +709,45 @@ public final class MainActivity extends Activity {
                 progress.setCancelable(false);
                 progress.setCanceledOnTouchOutside(false);
                 progress.show();
-                worker.execute(()->{
-                    try{
-                        File extracted=RuntimeInstaller.install(this,entry,(stage,current,total)->runOnUiThread(()->{
-                            if(isFinishing() || !progress.isShowing())return;
-                            progress.setMessage(stage);
-                            if(total>0){
-                                progress.setIndeterminate(false);
-                                int percent=(int)Math.min(100,Math.max(0,(current*100L)/total));
-                                progress.setProgress(percent*10);
-                                progress.setMessage(stage+"\n"+formatMegabytes(current)+" / "+formatMegabytes(total)+" MB  •  "+percent+"%");
-                            }else{
-                                progress.setIndeterminate(true);
-                            }
-                        }));
-                        runOnUiThread(()->{
-                            if(progress.isShowing())progress.dismiss();
-                            if(!isFinishing())new AlertDialog.Builder(this).setTitle("Runtime installed")
-                                .setMessage("Download, SHA-256 verification, extraction, and runtime validation completed.\n\nLocation:\n"+extracted.getAbsolutePath())
-                                .setPositiveButton("OK",null).show();
+                worker.execute(() -> {
+                    try {
+                        File extracted = RuntimeInstaller.install(this, entry, (stage, current, total) ->
+                            runOnUiThread(() -> {
+                                if (isFinishing() || !progress.isShowing()) return;
+                                progress.setMessage(stage);
+                                if (total > 0) {
+                                    progress.setIndeterminate(false);
+                                    int percent = (int) Math.min(100, Math.max(0, (current * 100L) / total));
+                                    progress.setProgress(percent * 10);
+                                    progress.setMessage(stage + "\n" + formatMegabytes(current) + " / "
+                                        + formatMegabytes(total) + " MB  •  " + percent + "%");
+                                } else {
+                                    progress.setIndeterminate(true);
+                                }
+                            }));
+                        runOnUiThread(() -> {
+                            if (progress.isShowing()) progress.dismiss();
+                            if (!isFinishing()) new AlertDialog.Builder(this).setTitle("Runtime installed")
+                                .setMessage("Download, SHA-256 verification, extraction, and runtime validation completed.\n\n"
+                                    + "Location:\n" + extracted.getAbsolutePath())
+                                .setPositiveButton("OK", null).show();
+                            refreshRuntimeStatus();
+                            refreshEngineStatus();
                         });
-                    }catch(Exception ex){
-                        runOnUiThread(()->{
-                            if(progress.isShowing())progress.dismiss();
-                            if(!isFinishing())new AlertDialog.Builder(this).setTitle("Runtime installation failed")
-                                .setMessage(ex.getMessage()==null?"Unknown installation error":ex.getMessage())
-                                .setPositiveButton("OK",null).show();
+                    } catch (Exception ex) {
+                        runOnUiThread(() -> {
+                            if (progress.isShowing()) progress.dismiss();
+                            if (!isFinishing()) new AlertDialog.Builder(this).setTitle("Runtime installation failed")
+                                .setMessage(ex.getMessage() == null ? "Unknown installation error" : ex.getMessage())
+                                .setPositiveButton("OK", null).show();
                         });
                     }
                 });
             }).show();
     }
-    @Override protected void onDestroy(){worker.shutdownNow();super.onDestroy();}
+
+    @Override protected void onDestroy() {
+        worker.shutdownNow();
+        super.onDestroy();
+    }
 }
