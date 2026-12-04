@@ -17,7 +17,7 @@ public class GraphicsCompatibilityTest {
     }
 
     @Test public void readsFirstGpuFieldsWithoutLosingVersionInformation() {
-        String probe = "Vulkan physical devices: 1\\n"
+        String probe = "Vulkan physical devices: 1\n"
                 + "GPU[0]: Mali-G57; type=integrated; api=1.3.280; driver=1.2.3; "
                 + "swapchain_extension=yes; maintenance5_extension=yes";
         assertEquals("1.3.280", GraphicsCompatibility.firstGpuField(probe, "api"));
@@ -26,7 +26,7 @@ public class GraphicsCompatibilityTest {
     }
 
     @Test public void evaluatesDxvkAndVkd3dHostOnlyRequirementMarkers() {
-        String probe = "Vulkan physical devices: 1\\n"
+        String probe = "Vulkan physical devices: 1\n"
                 + "GPU[0]: Mali-G57; api=1.3.280; maintenance5_extension=yes; "
                 + "descriptor_indexing=yes; robustness2_extension=yes; push_descriptor_extension=yes";
         assertTrue(GraphicsCompatibility.hasDxvk27HostFloor(probe));
@@ -35,14 +35,14 @@ public class GraphicsCompatibilityTest {
     }
 
     @Test public void acceptsPromotedMaintenance5OnVulkan14() {
-        String probe = "Vulkan physical devices: 1\\n"
+        String probe = "Vulkan physical devices: 1\n"
                 + "GPU[0]: Mali-G57; api=1.4.0; maintenance5_extension=no";
         assertTrue(GraphicsCompatibility.hasDxvk27HostFloor(probe));
         assertTrue(GraphicsCompatibility.hasDxvk3HostApiFloor(probe));
     }
 
     @Test public void rejectsInsufficientOrIncompleteGraphicsRequirementMarkers() {
-        String vulkan11 = "Vulkan physical devices: 1\\n"
+        String vulkan11 = "Vulkan physical devices: 1\n"
                 + "GPU[0]: Mali-G57; api=1.1.128; maintenance5_extension=no; "
                 + "descriptor_indexing=no; robustness2_extension=no; push_descriptor_extension=no";
         assertFalse(GraphicsCompatibility.hasDxvk27HostFloor(vulkan11));
