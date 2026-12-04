@@ -19,7 +19,7 @@ public final class WineRuntimeManager {
             File root=new File(version,"root");
             File wine=new File(root,"usr/lib/wine/wine64");
             if(new File(root,".mobox-installed").isFile()
-                    && ElfBinaryInspector.isWineExecutable(wine)) return root;
+                    && ElfBinaryInspector.isElf64(wine,ElfBinaryInspector.EM_X86_64)) return root;
         }
         return null;
     }
