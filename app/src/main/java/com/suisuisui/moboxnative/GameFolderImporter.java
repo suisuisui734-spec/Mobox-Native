@@ -165,7 +165,7 @@ public final class GameFolderImporter {
         return candidate;
     }
 
-    private static String safeName(String input) {
+    static String safeName(String input) {
         if (input == null || input.trim().isEmpty()) return "unnamed";
         String name = input.trim().replace('/', '_').replace('\\', '_').replace(':', '_');
         StringBuilder safe = new StringBuilder(name.length());
