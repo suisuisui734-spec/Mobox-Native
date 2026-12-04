@@ -1139,7 +1139,7 @@ public final class MainActivity extends Activity {
             for (File child : children) {
                 File safe = child.getCanonicalFile();
                 if (safe.toPath().startsWith(canonicalRoot.toPath()) && !java.nio.file.Files.isSymbolicLink(child.toPath()))
-                    entries.add(child);
+                    entries.add(safe);
             }
             String[] labels = new String[entries.size()];
             for (int i = 0; i < entries.size(); i++) {
@@ -1163,7 +1163,7 @@ public final class MainActivity extends Activity {
                 } else if (selected.isDirectory()) {
                     browseContainerDirectory(cfg, canonicalRoot, selected);
                 } else if (selected.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".exe")) {
-                    String gamePath = canonicalRoot.toPath().relativize(selected.getCanonicalFile().toPath())
+                    String gamePath = canonicalRoot.toPath().relativize(selected.toPath())
                             .toString().replace(File.separatorChar, '/');
                     launchGameDisplay(cfg, gamePath);
                 } else {
