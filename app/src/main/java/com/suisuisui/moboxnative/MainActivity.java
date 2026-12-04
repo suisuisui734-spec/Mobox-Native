@@ -694,7 +694,7 @@ public final class MainActivity extends Activity {
         input.setMinLines(5);
         input.setMaxLines(10);
         input.setText(cfg.environmentVariables);
-        input.setHint("MESA_EXTENSION_MAX_YEAR=2003\\nDXVK_HUD=fps");
+        input.setHint("MESA_EXTENSION_MAX_YEAR=2003\nDXVK_HUD=fps");
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         ScrollView scroll = new ScrollView(this);
