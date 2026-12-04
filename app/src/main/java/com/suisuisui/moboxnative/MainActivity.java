@@ -363,7 +363,7 @@ public final class MainActivity extends Activity {
         addComponentStatus(components, "Embedded X11 display", true);
         addComponentStatus(components, "PipeWire / AAudio host", true);
         addComponentStatus(components, "DXVK / VKD3D", false);
-        TextView componentNote = muted("DXVK and VKD3D are not bundled or exposed as selectable components yet. They will appear here only when a verified package and working installer are added.", 10);
+        TextView componentNote = muted("WineD3D is available through Wine's built-in Direct3D DLLs. DXVK/VKD3D are intentionally unavailable until a guest Vulkan driver bridge and their Vulkan requirements are verified; Android host Vulkan detection alone is not enough.", 10);
         LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
         noteParams.topMargin = dp(7);
         components.addView(componentNote, noteParams);
@@ -672,10 +672,10 @@ public final class MainActivity extends Activity {
 
         LinearLayout graphics = settingsGroup("Graphics", "Select a renderer available in this build");
         createRendererPicker = new Spinner(this);
-        String[] rendererLabels = {"Automatic", "Software fallback"};
-        createRendererPicker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, rendererLabels));
+        createRendererPicker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
+                GraphicsBackendConfig.labels()));
         addFormField(graphics, "Renderer", createRendererPicker);
-        TextView graphicsNote = muted("Automatic currently selects the integrated display path. Mali Vulkan, DXVK and VKD3D are not selectable until their complete runtime paths are available.", 10);
+        TextView graphicsNote = muted("Automatic leaves Wine's DLL load order unchanged. WineD3D forces the built-in Direct3D DLLs. This is not a promise of GPU acceleration; guest OpenGL must still work. DXVK/VKD3D remain unavailable until guest Vulkan is connected.", 10);
         LinearLayout.LayoutParams graphicsNoteParams = new LinearLayout.LayoutParams(-1, -2);
         graphicsNoteParams.topMargin = dp(7);
         graphics.addView(graphicsNote, graphicsNoteParams);
@@ -709,7 +709,7 @@ public final class MainActivity extends Activity {
                 || createRendererPicker == null || createPresetPicker == null) return;
         String name = createNameInput.getText().toString().trim();
         int[] size = createResolutionValues[createResolutionPicker.getSelectedItemPosition()];
-        String graphics = createRendererPicker.getSelectedItemPosition() == 1 ? "software" : "auto";
+        String graphics = GraphicsBackendConfig.idForSelection(createRendererPicker.getSelectedItemPosition());
         String[] presetIds = Box64PresetConfig.ids();
         String preset = presetIds[createPresetPicker.getSelectedItemPosition()];
         ProgressDialog progress = new ProgressDialog(this);
@@ -959,8 +959,10 @@ public final class MainActivity extends Activity {
             addCard(containerArea, general, 10);
         } else if (containerSettingsTab == 1) {
             LinearLayout graphics = settingsGroup("Graphics", "Display backend configuration");
-            addSettingRow(graphics, "Renderer", "software".equals(cfg.graphicsBackend) ? "Software fallback" : "Automatic", () -> showGraphicsRendererPicker(cfg));
-            TextView note = muted("Only the available renderer choices are shown. Mali Vulkan and Direct3D translation are not yet validated in this build.", 11);
+            addSettingRow(graphics, "Renderer", GraphicsBackendConfig.labelFor(cfg.graphicsBackend),
+                    () -> showGraphicsRendererPicker(cfg));
+            TextView note = muted(GraphicsBackendConfig.descriptionFor(cfg.graphicsBackend)
+                    + " DXVK/VKD3D are not enabled because this build has no verified guest Vulkan bridge.", 11);
             LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
             noteParams.topMargin = dp(7);
             graphics.addView(note, noteParams);
@@ -1219,15 +1221,15 @@ public final class MainActivity extends Activity {
 
     private void showGraphicsRendererPicker(ContainerConfig cfg) {
         String[] labels = {
-            "Automatic — use the configured backend; Vulkan acceleration is not yet validated",
-            "Software — compatibility fallback; may be slower"
+            "Automatic — leave Wine's current DLL load order unchanged",
+            "WineD3D — force Wine's built-in Direct3D DLLs"
         };
-        int selected = "software".equals(cfg.graphicsBackend) ? 1 : 0;
+        int selected = GraphicsBackendConfig.selectionFor(cfg.graphicsBackend);
         new AlertDialog.Builder(this)
             .setTitle("Container graphics renderer")
             .setSingleChoiceItems(labels, selected, (dialog, which) -> {
                 dialog.dismiss();
-                String renderer = which == 1 ? "software" : "auto";
+                String renderer = GraphicsBackendConfig.idForSelection(which);
                 worker.execute(() -> {
                     try {
                         ContainerConfig current = ContainerManager.open(this, cfg.id);
