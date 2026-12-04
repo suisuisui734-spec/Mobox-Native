@@ -107,6 +107,18 @@ public final class WineProcessSupervisor {
         return startWineCommand(context,container,containerRoot,wineArguments,outputLog,display);
     }
 
+    /** Starts a Wine command with the embedded X11 display and an optional Android audio session. */
+    static Process startWineCommand(Context context, ContainerConfig container,
+                                    List<String> wineArguments, File outputLog,
+                                    EmbeddedX11Display.DisplayInfo display,
+                                    MoboxAudioSession.SessionInfo audio) throws Exception {
+        if (container == null) throw new IllegalArgumentException("Container is required");
+        File containerRoot = new File(new File(context.getFilesDir(), "containers"), container.id)
+                .getCanonicalFile();
+        return startWineCommand(context, container, containerRoot, wineArguments,
+                outputLog, display, audio, "/container");
+    }
+
     private static Process startWineCommand(Context context,ContainerConfig container,File containerRoot,
                                             List<String> wineArguments,File outputLog) throws Exception {
         return startWineCommand(context, container, containerRoot, wineArguments, outputLog, null);
