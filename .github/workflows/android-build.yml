@@ -63,6 +63,30 @@ jobs:
         run: gradle --no-daemon :app:testOnlineDebugUnitTest :app:testBundledDebugUnitTest
       - name: Build online and bundled debug APKs
         run: gradle --no-daemon :app:assembleOnlineDebug :app:assembleBundledDebug
+      - name: Prepare release files and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          mapfile -t online_apks < <(find app/build/outputs/apk/online/debug -maxdepth 1 -type f -name '*.apk' | sort)
+          mapfile -t bundled_apks < <(find app/build/outputs/apk/bundled/debug -maxdepth 1 -type f -name '*.apk' | sort)
+          test "${#online_apks[@]}" -eq 1
+          test "${#bundled_apks[@]}" -eq 1
+          cp "${online_apks[0]}" release-assets/mobox-native-online-debug.apk
+          cp "${bundled_apks[0]}" release-assets/mobox-native-bundled-wine11-debug.apk
+          (
+            cd release-assets
+            sha256sum mobox-native-online-debug.apk mobox-native-bundled-wine11-debug.apk > SHA256SUMS
+          )
+          cat > release-assets/BUILD-INFO.txt <<EOF
+          Project: Mobox-Native
+          Source commit: ${GITHUB_SHA}
+          Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          Build variants: onlineDebug, bundledDebug
+          Bundled runtime: Wine 11 ARM64 composite runtime v0.1.0
+          Runtime SHA-256: 5f368114a033800502fa39ba23f09f450faabcef93f863b6d441721307f14f1f
+          Validation: CI unit tests and APK assembly only; no physical-device or Windows-game compatibility claim.
+          EOF
       - name: Upload online APK
         uses: actions/upload-artifact@v4
         with:
@@ -75,3 +99,69 @@ jobs:
           name: mobox-native-bundled-debug
           path: app/build/outputs/apk/bundled/debug/*.apk
           if-no-files-found: error
+      - name: Upload release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobox-native-release-files
+          path: release-assets/*
+          if-no-files-found: error
+          compression-level: 0
+
+  publish-app-release:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: assemble
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download verified build files
+        uses: actions/download-artifact@v4
+        with:
+          name: mobox-native-release-files
+          path: release-assets
+      - name: Move app-latest tag to this successful build
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const ref = "tags/app-latest";
+            try {
+              await github.rest.git.getRef({ owner, repo, ref });
+              await github.rest.git.updateRef({
+                owner,
+                repo,
+                ref,
+                sha: context.sha,
+                force: true
+              });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              await github.rest.git.createRef({
+                owner,
+                repo,
+                ref: "refs/tags/app-latest",
+                sha: context.sha
+              });
+            }
+      - name: Publish public experimental APK release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-latest
+          name: Mobox-Native app-latest (experimental)
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: release-assets/*
+          body: |
+            Latest successful Android CI build of Mobox-Native.
+
+            Assets:
+            - mobox-native-online-debug.apk: downloads the Wine 11 runtime through the in-app runtime flow.
+            - mobox-native-bundled-wine11-debug.apk: includes the pinned Wine 11 ARM64 runtime inside the APK.
+            - SHA256SUMS: SHA-256 checksums for both APKs.
+            - BUILD-INFO.txt: source commit, CI run, and validation scope.
+
+            Important: These are experimental debug builds. A successful CI build is not proof of physical-device compatibility or successful Windows-game execution. This release is kept separate from the v0.1.0 runtime package release.
