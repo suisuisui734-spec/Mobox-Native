@@ -58,6 +58,17 @@ for notice in COPYING COPYING.LIB LICENSE; do
   if [[ -f "$SOURCE_DIR/$notice" ]]; then install -m 0644 "$SOURCE_DIR/$notice" "$ROOTFS/usr/share/doc/mobox-native/WINE-$notice"; fi
 done
 printf '%s\n' "$EXPECTED_COMMIT" > "$ROOTFS/usr/share/doc/mobox-native/WINE-UPSTREAM-COMMIT.txt"
+cat > "$ROOTFS/mobox-runtime.json" <<'EOF'
+{
+  "schema_version": 1,
+  "runtime_id": "wine11-wow64",
+  "runtime_version": "11.0",
+  "target_abi": "arm64-v8a",
+  "guest_abi": "x86_64-linux-gnu",
+  "wine_architectures": ["i386", "x86_64"],
+  "wine_included": true
+}
+EOF
 {
   echo "Component: Wine 11.0 WoW64"
   echo "Upstream: wine-mirror/wine@$EXPECTED_COMMIT"
