@@ -55,6 +55,12 @@ public final class MainActivity extends Activity {
     private int currentPage = 0;
     private String selectedContainerId;
     private int containerSettingsTab = 0;
+    private EditText createNameInput;
+    private Spinner createResolutionPicker;
+    private Spinner createRendererPicker;
+    private Spinner createPresetPicker;
+    private final int[][] createResolutionValues = {{960,540},{1280,720},{1600,900},{1920,1080}};
+    private final String[] createResolutionLabels = {"960 × 540", "1280 × 720", "1600 × 900", "1920 × 1080"};
     private volatile boolean runtimeSmokePassed = false;
     private String engineDiagnosticDetails = "Run the runtime test to see technical details.";
     // A game display backend must exist before GUI launches can be enabled.
@@ -632,96 +638,131 @@ public final class MainActivity extends Activity {
     }
 
     private void createContainer() {
-        EditText nameInput = new EditText(this);
-        nameInput.setSingleLine(true);
-        nameInput.setHint("Container name");
-        nameInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        currentPage = -2;
+        selectedContainerId = null;
+        toolbarTitle.setText("New container");
+        toolbarBack.setVisibility(View.VISIBLE);
+        toolbarAdd.setVisibility(View.GONE);
+        navigationBar.setVisibility(View.GONE);
+        containerArea.removeAllViews();
 
-        String[] resolutions = {"960 × 540", "1280 × 720", "1600 × 900", "1920 × 1080"};
-        int[][] dimensions = {{960,540},{1280,720},{1600,900},{1920,1080}};
-        String[] renderers = {"Automatic", "Software fallback"};
-        String[] presetIds = Box64PresetConfig.ids();
-        String[] presetNames = {"Stability", "Conservative", "Intermediate", "Performance"};
-        Spinner resolutionPicker = new Spinner(this);
-        resolutionPicker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, resolutions));
-        resolutionPicker.setSelection(Math.max(0, Math.min(dimensions.length - 1,
-                defaults.getInt("default_resolution_index", 1))));
-        Spinner rendererPicker = new Spinner(this);
-        rendererPicker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, renderers));
-        Spinner presetPicker = new Spinner(this);
-        presetPicker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, presetNames));
+        LinearLayout intro = verticalCard();
+        intro.addView(text("Create Windows container", 20, true));
+        TextView description = muted("Set up a separate Wine 11 environment. Each container keeps its own prefix, games and settings.", 12);
+        LinearLayout.LayoutParams introParams = new LinearLayout.LayoutParams(-1, -2);
+        introParams.topMargin = dp(5);
+        intro.addView(description, introParams);
+        addCard(containerArea, intro, 12);
+
+        LinearLayout general = settingsGroup("General", "Container identity and display size");
+        createNameInput = new EditText(this);
+        createNameInput.setSingleLine(true);
+        createNameInput.setHint("Container name");
+        createNameInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        createNameInput.setText("Container-" + (System.currentTimeMillis() % 10000));
+        addFormField(general, "Name", createNameInput);
+
+        createResolutionPicker = new Spinner(this);
+        createResolutionPicker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, createResolutionLabels));
         android.content.SharedPreferences defaults = getSharedPreferences("mobox.native", MODE_PRIVATE);
-        String defaultPreset = defaults.getString("default_box64_preset", Box64PresetConfig.PERFORMANCE);
-        for (int i = 0; i < presetIds.length; i++) if (presetIds[i].equals(defaultPreset)) presetPicker.setSelection(i);
+        createResolutionPicker.setSelection(Math.max(0, Math.min(createResolutionValues.length - 1,
+                defaults.getInt("default_resolution_index", 1))));
+        addFormField(general, "Screen resolution", createResolutionPicker);
+        addCard(containerArea, general, 12);
 
-        LinearLayout form = new LinearLayout(this);
-        form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(dp(18), dp(8), dp(18), dp(4));
-        form.addView(muted("Create a separate Windows environment. Wine 11 is assigned automatically when installed.", 12));
-        addFormField(form, "Container name", nameInput);
-        addFormField(form, "Screen resolution", resolutionPicker);
-        addFormField(form, "Graphics backend", rendererPicker);
-        addFormField(form, "Box64 preset", presetPicker);
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(form);
+        LinearLayout graphics = settingsGroup("Graphics", "Select a renderer available in this build");
+        createRendererPicker = new Spinner(this);
+        String[] rendererLabels = {"Automatic", "Software fallback"};
+        createRendererPicker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, rendererLabels));
+        addFormField(graphics, "Renderer", createRendererPicker);
+        TextView graphicsNote = muted("Automatic currently selects the integrated display path. Mali Vulkan, DXVK and VKD3D are not selectable until their complete runtime paths are available.", 10);
+        LinearLayout.LayoutParams graphicsNoteParams = new LinearLayout.LayoutParams(-1, -2);
+        graphicsNoteParams.topMargin = dp(7);
+        graphics.addView(graphicsNote, graphicsNoteParams);
+        addCard(containerArea, graphics, 12);
 
-        new AlertDialog.Builder(this).setTitle("New container")
-            .setView(scroll)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Create", (dialog, which) -> {
-                String name = nameInput.getText().toString().trim();
-                int selectedResolution = resolutionPicker.getSelectedItemPosition();
-                int[] size = dimensions[selectedResolution];
-                String graphics = rendererPicker.getSelectedItemPosition() == 1 ? "software" : "auto";
-                String preset = presetIds[presetPicker.getSelectedItemPosition()];
-                ProgressDialog progress = new ProgressDialog(this);
-                progress.setTitle("Creating container");
-                progress.setMessage("Preparing container workspace…");
-                progress.setIndeterminate(true);
-                progress.setCancelable(false);
-                progress.setCanceledOnTouchOutside(false);
-                progress.show();
+        LinearLayout performance = settingsGroup("Performance", "Box64 x86_64 translation preset");
+        createPresetPicker = new Spinner(this);
+        String[] presetIds = Box64PresetConfig.ids();
+        String[] presetLabels = {"Stability", "Conservative", "Intermediate", "Performance"};
+        createPresetPicker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, presetLabels));
+        String savedPreset = defaults.getString("default_box64_preset", Box64PresetConfig.PERFORMANCE);
+        for (int i = 0; i < presetIds.length; i++) if (presetIds[i].equals(savedPreset)) createPresetPicker.setSelection(i);
+        addFormField(performance, "Box64 preset", createPresetPicker);
+        addCard(containerArea, performance, 12);
 
-                worker.execute(() -> {
+        LinearLayout runtime = settingsGroup("Wine environment", "Wine 11 runtime and isolated prefix");
+        addComponentStatus(runtime, "Wine 11 runtime", RuntimeBundle.find(this) != null);
+        addComponentStatus(runtime, "Private container prefix", true);
+        TextView runtimeNote = muted("If Wine 11 is installed, the prefix is initialized during setup. If initialization fails, the container remains saved and can be retried from its Wine tab.", 10);
+        LinearLayout.LayoutParams runtimeNoteParams = new LinearLayout.LayoutParams(-1, -2);
+        runtimeNoteParams.topMargin = dp(7);
+        runtime.addView(runtimeNote, runtimeNoteParams);
+        addCard(containerArea, runtime, 12);
+
+        Button create = button("CREATE CONTAINER", this::saveNewContainer);
+        addCard(containerArea, create, 16);
+    }
+
+    private void saveNewContainer() {
+        if (createNameInput == null || createResolutionPicker == null
+                || createRendererPicker == null || createPresetPicker == null) return;
+        String name = createNameInput.getText().toString().trim();
+        int[] size = createResolutionValues[createResolutionPicker.getSelectedItemPosition()];
+        String graphics = createRendererPicker.getSelectedItemPosition() == 1 ? "software" : "auto";
+        String[] presetIds = Box64PresetConfig.ids();
+        String preset = presetIds[createPresetPicker.getSelectedItemPosition()];
+        ProgressDialog progress = new ProgressDialog(this);
+        progress.setTitle("Creating container");
+        progress.setMessage("Preparing container workspace…");
+        progress.setIndeterminate(true);
+        progress.setCancelable(false);
+        progress.setCanceledOnTouchOutside(false);
+        progress.show();
+
+        worker.execute(() -> {
+            try {
+                ContainerConfig created = ContainerManager.create(this, name, size[0], size[1], graphics, preset);
+                String prefixError = null;
+                boolean ready = false;
+                if (RuntimeBundle.RUNTIME_ID.equals(created.runtimeId)) {
                     try {
-                        ContainerConfig created = ContainerManager.create(this, name,
-                                size[0], size[1], graphics, preset);
-                        String prefixError = null;
-                        boolean ready = false;
-                        if (RuntimeBundle.RUNTIME_ID.equals(created.runtimeId)) {
-                            try {
-                                runOnUiThread(() -> { if (progress.isShowing()) progress.setMessage("Initializing Wine 11 prefix…"); });
-                                WinePrefixManager.initialize(this, created);
-                                ready = true;
-                            } catch (Exception error) {
-                                prefixError = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
-                            }
-                        }
-                        final ContainerConfig result = created;
-                        final boolean prefixReady = ready;
-                        final String failure = prefixError;
-                        runOnUiThread(() -> {
-                            if (progress.isShowing()) progress.dismiss();
-                            if (isFinishing()) return;
-                            selectedContainerId = result.id;
-                            containerSettingsTab = 0;
-                            if (prefixReady) Toast.makeText(this, "Container created and Wine prefix initialized", Toast.LENGTH_LONG).show();
-                            else if (failure != null) new AlertDialog.Builder(this).setTitle("Container created")
-                                    .setMessage("Container settings were saved, but Wine prefix initialization failed. You can retry it from the container setup page.\\n\\n" + failure)
-                                    .setPositiveButton("OK", null).show();
-                            else Toast.makeText(this, "Container created. Install Wine 11 to initialize its prefix.", Toast.LENGTH_LONG).show();
-                            refreshContainers();
-                        });
+                        runOnUiThread(() -> { if (progress.isShowing()) progress.setMessage("Initializing Wine 11 prefix…"); });
+                        WinePrefixManager.initialize(this, created);
+                        ready = true;
                     } catch (Exception error) {
-                        runOnUiThread(() -> {
-                            if (progress.isShowing()) progress.dismiss();
-                            if (!isFinishing()) new AlertDialog.Builder(this).setTitle("Container creation failed")
-                                    .setMessage(error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage())
-                                    .setPositiveButton("OK", null).show();
-                        });
+                        prefixError = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
                     }
+                }
+                final ContainerConfig result = created;
+                final boolean prefixReady = ready;
+                final String failure = prefixError;
+                runOnUiThread(() -> {
+                    if (progress.isShowing()) progress.dismiss();
+                    if (isFinishing()) return;
+                    selectedContainerId = result.id;
+                    containerSettingsTab = 0;
+                    createNameInput = null;
+                    createResolutionPicker = null;
+                    createRendererPicker = null;
+                    createPresetPicker = null;
+                    if (prefixReady) Toast.makeText(this, "Container created and Wine 11 prefix initialized", Toast.LENGTH_LONG).show();
+                    else if (failure != null) new AlertDialog.Builder(this).setTitle("Container created")
+                            .setMessage("Container settings were saved, but Wine prefix initialization failed. Retry it from the Wine tab.\\n\\n" + failure)
+                            .setPositiveButton("OK", null).show();
+                    else Toast.makeText(this, "Container created. Install Wine 11 to initialize its prefix.", Toast.LENGTH_LONG).show();
+                    currentPage = 0;
+                    refreshContainers();
                 });
-            }).show();
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    if (progress.isShowing()) progress.dismiss();
+                    if (!isFinishing()) new AlertDialog.Builder(this).setTitle("Container creation failed")
+                            .setMessage(error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage())
+                            .setPositiveButton("OK", null).show();
+                });
+            }
+        });
     }
 
     private void addFormField(LinearLayout parent, String label, View field) {
