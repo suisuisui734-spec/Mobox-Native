@@ -44,6 +44,35 @@ public final class RuntimeInstaller {
         return root;
     }
 
+    public static File installBundled(Context context, RuntimeCatalog.PackageEntry entry,
+                                      java.io.InputStream asset, ProgressListener progress) throws Exception {
+        if(isInstalled(context,entry)) {
+            File existing=new File(new File(new File(new File(context.getFilesDir(),"runtimes"),entry.id),entry.version),"root");
+            notifyProgress(progress,"Runtime already installed",1,1);
+            return existing;
+        }
+        notifyProgress(progress,"Copying and verifying bundled runtime",0,entry.sizeBytes);
+        RuntimeManager.importBundledAndVerify(context,entry,asset,
+                (current,total)->notifyProgress(progress,"Copying and verifying bundled runtime",current,total));
+        notifyProgress(progress,"Extracting runtime files",0,0);
+        File root=RuntimeManager.extractVerified(context,entry);
+        if(RuntimeBundle.RUNTIME_ID.equals(entry.id)) {
+            notifyProgress(progress,"Validating Wine 11, Box64 and PRoot",0,0);
+            RuntimeBundle bundle=RuntimeBundle.find(context);
+            if(bundle==null || !bundle.root().getCanonicalFile().equals(root.getCanonicalFile()))
+                throw new IllegalStateException("Bundled runtime layout validation failed");
+            if(!ElfBinaryInspector.isAarch64Executable(bundle.proot())
+                    || !ElfBinaryInspector.isAarch64Executable(bundle.box64())
+                    || !ElfBinaryInspector.isWineExecutable(bundle.wine64()))
+                throw new IllegalStateException("Bundled runtime ELF validation failed");
+        }
+        File marker=new File(root,".mobox-installed");
+        if(!marker.createNewFile() && !marker.isFile())
+            throw new IllegalStateException("Cannot finalize bundled runtime installation");
+        notifyProgress(progress,"Runtime ready",1,1);
+        return root;
+    }
+
     private static void notifyProgress(ProgressListener listener,String stage,long current,long total) {
         if(listener!=null) listener.onProgress(stage,current,total);
     }
