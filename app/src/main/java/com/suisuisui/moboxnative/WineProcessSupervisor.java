@@ -14,8 +14,8 @@ public final class WineProcessSupervisor {
     static String guestWorkingDirectoryFor(String relativeExecutablePath) {
         if (relativeExecutablePath == null || relativeExecutablePath.isEmpty()
                 || relativeExecutablePath.startsWith("/")
-                || relativeExecutablePath.indexOf('\\\\') >= 0
-                || relativeExecutablePath.indexOf('\\0') >= 0) {
+                || relativeExecutablePath.indexOf('\\') >= 0
+                || relativeExecutablePath.indexOf('\0') >= 0) {
             throw new IllegalArgumentException("Executable path must be relative to its container");
         }
         String[] components = relativeExecutablePath.split("/", -1);
