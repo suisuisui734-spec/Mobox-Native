@@ -22,4 +22,13 @@ public class ProcessTreeTerminatorTest {
         assertEquals(Collections.emptyList(), ProcessTreeTerminator.parseChildPids(""));
         assertEquals(Collections.emptyList(), ProcessTreeTerminator.parseChildPids(null));
     }
+
+    @Test public void parsesNullSeparatedAndroidCommandLine() {
+        byte[] command = new byte[]{
+                '/', 's', 'y', 's', 't', 'e', 'm', '/', 'b', 'i', 'n', '/', 's', 'h', 0,
+                '-', 'c', 0, 'e', 'c', 'h', 'o', 0
+        };
+        assertEquals(Arrays.asList("/system/bin/sh", "-c", "echo"),
+                TrackedProcessLauncher.parseCommandLine(command));
+    }
 }

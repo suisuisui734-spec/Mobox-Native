@@ -38,21 +38,14 @@ final class ProcessTreeTerminator {
 
     static void terminate(Process root, long graceMillis) {
         if (root == null) return;
-        long rootPid;
-        try {
-            rootPid = root.pid();
-        } catch (RuntimeException unavailable) {
-            root.destroy();
-            forceRootIfNeeded(root);
-            return;
-        }
-        if (rootPid <= 1 || rootPid > Integer.MAX_VALUE) {
+        int rootPid = TrackedProcessLauncher.pidOf(root);
+        if (rootPid <= 1) {
             root.destroy();
             forceRootIfNeeded(root);
             return;
         }
 
-        List<Integer> descendants = descendantsOf((int) rootPid);
+        List<Integer> descendants = descendantsOf(rootPid);
         for (int pid : descendants) signal(pid, OsConstants.SIGTERM);
 
         root.destroy();
@@ -68,6 +61,7 @@ final class ProcessTreeTerminator {
             if (new File("/proc/" + pid).exists()) signal(pid, OsConstants.SIGKILL);
         }
         forceRootIfNeeded(root);
+        TrackedProcessLauncher.forget(root);
     }
 
     private static void forceRootIfNeeded(Process root) {

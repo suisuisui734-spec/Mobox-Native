@@ -165,7 +165,7 @@ public final class WineProcessSupervisor {
             env.put("MAGICDESK_X11_TMPDIR", "/tmp/mobox-x11");
             env.put("TMPDIR", "/tmp");
         }
-        return builder.start();
+        return TrackedProcessLauncher.start(builder);
     }
 
     private static File validateContainerExecutable(Context context,ContainerConfig container,

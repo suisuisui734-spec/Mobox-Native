@@ -154,7 +154,7 @@ public final class RuntimeSmokeTest {
                     + ":/wine-rootfs/usr/lib/wine");
             env.remove("DISPLAY");
 
-            process = builder.start();
+            process = TrackedProcessLauncher.start(builder);
             boolean finished = process.waitFor(STAGE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             if (!finished) {
                 ProcessTreeTerminator.terminate(process, 500L);

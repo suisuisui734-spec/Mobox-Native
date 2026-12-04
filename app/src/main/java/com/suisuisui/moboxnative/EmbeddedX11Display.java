@@ -153,7 +153,7 @@ final class EmbeddedX11Display implements SurfaceHolder.Callback, AutoCloseable 
             MapEnvironment.put(builder, "XKB_CONFIG_ROOT", keyboardRoot.getAbsolutePath());
             MapEnvironment.remove(builder, "LD_PRELOAD");
             MapEnvironment.remove(builder, "LD_LIBRARY_PATH");
-            Process started = builder.start();
+            Process started = TrackedProcessLauncher.start(builder);
             started.getOutputStream().close();
             process = started;
             Thread monitorThread = new Thread(() -> monitor(started), "Mobox-X11-Monitor");

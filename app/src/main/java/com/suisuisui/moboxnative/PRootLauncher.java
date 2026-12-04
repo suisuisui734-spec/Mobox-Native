@@ -77,7 +77,6 @@ public final class PRootLauncher {
 
     public static Process start(File proot,File guestRoot,String guestWorkingDirectory,
                                 List<BindMount> binds,List<String> guestCommand) throws IOException {
-        return new ProcessBuilder(buildCommand(proot,guestRoot,guestWorkingDirectory,binds,guestCommand))
-                .redirectErrorStream(true).start();
+        return TrackedProcessLauncher.start(new ProcessBuilder(buildCommand(proot,guestRoot,guestWorkingDirectory,binds,guestCommand)).redirectErrorStream(true));
     }
 }
