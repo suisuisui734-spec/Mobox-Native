@@ -56,7 +56,7 @@ android {
 }
 
 
-def embeddedXkbAssets = layout.buildDirectory.dir('generated/moboxEmbeddedXkbAssets')
+def embeddedXkbAssets = layout.buildDirectory.dir('generated/moboxEmbeddedXkbAssets').get().asFile
 def prepareEmbeddedXkbAssets = tasks.register('prepareEmbeddedXkbAssets', Sync) {
     from(file('third_party/magicdesk-source/app/src/main/assets/xkeyboard-config-2.48.zip'))
     into(embeddedXkbAssets)
