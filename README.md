@@ -22,14 +22,15 @@ The APK pipeline verifies the published runtime digest. The existing Wine 11 run
 
 ## Implemented in source
 
-- Native Android dashboard, runtime manager, container workspace lifecycle, and Windows EXE file selection.
+- Native Android dashboard, runtime manager, container workspace lifecycle, complete Windows game-folder import (including nested data/DLL files), EXE selection, and container-sized X11 output.
 - Online and bundled APK variants.
 - Runtime archive download/import, digest verification, bounded extraction, manifest and ELF checks.
 - Java PRoot argument-vector builder, Wine prefix initialization flow and Wine process supervisor.
 - Device-side command smoke test attempting PRoot guest shell, Box64 `--version`, and Wine `--version`.
 - JNI Vulkan physical-device enumeration (GPU identity, API/driver version, and swapchain-extension visibility).
 - Embedded X11 server source integration from a pinned GPL-3.0 source submodule.
-- Experimental X11 session bridge: app_process launch, session/authentication handshake, X11 connection, Android `SurfaceView`, and basic touch/keyboard forwarding to the X output.
+- Experimental X11 session bridge: app_process launch, session/authentication handshake, X11 connection, Android `SurfaceView`, per-container resolution, Xauthority/socket bind mounts, and basic touch/keyboard forwarding to the X output.
+- Game EXEs launch with the containing folder as Wine's working directory, so relative DLL and game-data lookups have the correct base path.
 - In-app display of open-source license notices.
 
 ## Remaining blockers before claiming game compatibility
