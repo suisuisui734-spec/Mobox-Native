@@ -151,6 +151,12 @@ public final class RuntimeManager {
         return RuntimeArchiveExtractor.extractTarZstd(archive,root);
     }
 
+    public static void deleteVerifiedArchive(Context context,RuntimeCatalog.PackageEntry entry) throws Exception {
+        File archive=new File(versionDir(context,entry),"package.verified");
+        if(archive.exists() && !archive.delete())
+            throw new IllegalStateException("Runtime installed, but temporary bundled archive could not be deleted");
+    }
+
     private static String toHex(byte[] bytes) {
         StringBuilder out=new StringBuilder();
         for(byte b:bytes) out.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
