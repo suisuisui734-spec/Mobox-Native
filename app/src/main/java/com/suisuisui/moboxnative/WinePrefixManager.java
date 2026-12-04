@@ -30,8 +30,10 @@ public final class WinePrefixManager {
     /** Runs Box64 -> Wine 11 -> wineboot -u and verifies the registry hive before marking ready. */
     public static synchronized void initialize(Context context,ContainerConfig config) throws Exception {
         if(config==null) throw new IllegalArgumentException("Container is required");
-        if(!RuntimeBundle.RUNTIME_ID.equals(config.runtimeId))
-            throw new IllegalStateException("Assign the verified Wine 11 runtime before initializing a prefix");
+        if(!RuntimeBundle.RUNTIME_ID.equals(config.runtimeId)) {
+            ContainerConfig current = ContainerManager.open(context, config.id);
+            config = ContainerManager.assignFullRuntime(context, current);
+        }
         File prefix=prefixDirectory(context,config);
         if(STATE_READY.equals(getState(context,config))) return;
 
