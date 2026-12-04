@@ -25,4 +25,20 @@ public class RuntimeSmokeTestTest {
         assertEquals("/wine-rootfs/usr/lib/wine/wine64", command.get(1));
         assertEquals("--version", command.get(2));
     }
+
+    @Test public void smokeStagesRequireExpectedOutputMarkers() {
+        assertTrue(RuntimeSmokeTest.outputMatchesExpected(
+                "proot-smoke", "Mobox Native PRoot smoke test OK"));
+        assertTrue(RuntimeSmokeTest.outputMatchesExpected(
+                "box64-version", "Box64 with Dynarec v0.3.2"));
+        assertTrue(RuntimeSmokeTest.outputMatchesExpected(
+                "wine-version", "wine-11.0"));
+    }
+
+    @Test public void smokeStagesRejectUnrelatedSuccessfulOutput() {
+        assertFalse(RuntimeSmokeTest.outputMatchesExpected("proot-smoke", "error: missing binary"));
+        assertFalse(RuntimeSmokeTest.outputMatchesExpected("box64-version", "command completed"));
+        assertFalse(RuntimeSmokeTest.outputMatchesExpected("wine-version", "wine-10.0"));
+        assertFalse(RuntimeSmokeTest.outputMatchesExpected("unknown-stage", "anything"));
+    }
 }
