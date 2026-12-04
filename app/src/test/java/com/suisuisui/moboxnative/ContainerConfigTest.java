@@ -12,10 +12,15 @@ public class ContainerConfigTest {
         assertEquals("My Game",c.name);
         assertEquals("auto",c.graphicsBackend);
     }
-    @Test public void acceptsSoftwareGraphicsRenderer() {
+    @Test public void acceptsWineD3dGraphicsRenderer() {
+        ContainerConfig config = new ContainerConfig(ID, "Game", "", "wined3d", 1280, 720);
+        assertEquals("wined3d", config.graphicsBackend);
+        assertEquals("wined3d", config.withBox64Preset(Box64PresetConfig.STABILITY).graphicsBackend);
+    }
+
+    @Test public void migratesUnusedSoftwareSelectionToAutomatic() {
         ContainerConfig config = new ContainerConfig(ID, "Game", "", "software", 1280, 720);
-        assertEquals("software", config.graphicsBackend);
-        assertEquals("software", config.withBox64Preset(Box64PresetConfig.STABILITY).graphicsBackend);
+        assertEquals("auto", config.graphicsBackend);
     }
 
     @Test public void rejectsUnsafeName() {
@@ -27,7 +32,7 @@ public class ContainerConfigTest {
         catch(IllegalArgumentException expected) { }
     }
     @Test public void rejectsUnimplementedGraphicsBackends() {
-        for (String backend : new String[]{"random", "turnip", "virgl", "system"}) {
+        for (String backend : new String[]{"random", "dxvk", "vkd3d"}) {
             try {
                 new ContainerConfig(ID, "Test", "", backend, 1280, 720);
                 fail("Expected unsupported backend to be rejected: " + backend);
@@ -48,11 +53,11 @@ public class ContainerConfigTest {
         assertEquals("fps", restored.environmentMap().get("DXVK_HUD"));
     }
 
-    @Test public void softwareRendererChoicePersistsInContainerJson() throws Exception {
+    @Test public void wineD3dRendererChoicePersistsInContainerJson() throws Exception {
         ContainerConfig original = new ContainerConfig(ID, "Game", "", "auto", 1280, 720)
-                .withGraphicsBackend("software");
+                .withGraphicsBackend("wined3d");
         ContainerConfig restored = ContainerConfig.fromJson(original.toJson());
-        assertEquals("software", restored.graphicsBackend);
+        assertEquals("wined3d", restored.graphicsBackend);
     }
 
     @Test public void schemaOneContainersReceiveCurrentDefaults() throws Exception {
