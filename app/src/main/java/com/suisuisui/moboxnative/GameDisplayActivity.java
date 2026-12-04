@@ -102,7 +102,8 @@ public final class GameDisplayActivity extends Activity {
                     throw new IllegalStateException("Cannot create game log directory.");
                 }
                 EmbeddedKeyboardData.ensure(this);
-                main.post(() -> prepareDisplay(selected, selectedGame, logs));
+                ContainerConfig launchConfig = selected;
+                main.post(() -> prepareDisplay(launchConfig, selectedGame, logs));
             } catch (Exception error) {
                 main.post(() -> failAndClose(useful(error)));
             }
