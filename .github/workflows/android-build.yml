@@ -62,13 +62,11 @@ jobs:
           git -C upstream/box64 fetch --depth 1 origin "$BOX64_COMMIT"
           git -C upstream/box64 checkout --detach FETCH_HEAD
           test "$(git -C upstream/box64 rev-parse HEAD)" = "$BOX64_COMMIT"
-          cmake -S upstream/box64 -B build/box64-android \
-            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.3.13750724/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-34 \
-            -DANDROID=ON -DARM_DYNAREC=ON -DTERMUX=ON -DBOX32=OFF -DBOX32_BINFMT=OFF \
-            -DCI=ON -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/box64-android --parallel 2 --target box64
-          install -m 0755 build/box64-android/box64 app/src/main/jniLibs/arm64-v8a/libbox64.so
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724" \
+            BOX64_SOURCE="$PWD/upstream/box64" \
+            BOX64_COMMIT="$BOX64_COMMIT" \
+            OUTPUT_BINARY="$PWD/app/src/main/jniLibs/arm64-v8a/libbox64.so" \
+            ANDROID_API=34 BUILD_JOBS=2 scripts/build-box64-android.sh
           readelf -h app/src/main/jniLibs/arm64-v8a/libproot.so | grep -Eq 'Machine:.*AArch64'
           readelf -h app/src/main/jniLibs/arm64-v8a/libbox64.so | grep -Eq 'Machine:.*AArch64'
           readelf -l app/src/main/jniLibs/arm64-v8a/libbox64.so | grep -q '/system/bin/linker64'
