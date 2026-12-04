@@ -550,7 +550,7 @@ public final class MainActivity extends Activity {
         })));
 
         panel.addView(button("CHANGE DISPLAY RESOLUTION", () -> showResolutionPicker(cfg)));
-        panel.addView(button("BOX64 PERFORMANCE PRESET", () -> showBox64PresetPicker(cfg)));
+        panel.addView(button("BOX64 PRESET", () -> showBox64PresetPicker(cfg)));
         panel.addView(button("ENVIRONMENT VARIABLES", () -> showEnvironmentVariablesEditor(cfg)));
         panel.addView(button("LAUNCH INSTALLED GAME", () -> showInstalledGames(cfg)));
 
