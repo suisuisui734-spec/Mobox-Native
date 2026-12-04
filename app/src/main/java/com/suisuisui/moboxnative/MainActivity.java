@@ -13,11 +13,13 @@ import android.provider.OpenableColumns;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -44,6 +46,12 @@ public final class MainActivity extends Activity {
     private ContainerConfig pendingLaunchContainer;
     private TextView engineStatusText;
     private TextView runtimeStatusText;
+    private LinearLayout navigationBar;
+    private TextView toolbarTitle;
+    private Button toolbarBack;
+    private Button toolbarAdd;
+    private int currentPage = 0;
+    private String selectedContainerId;
     private volatile boolean runtimeSmokePassed = false;
     private String engineDiagnosticDetails = "Run the runtime test to see technical details.";
     // A game display backend must exist before GUI launches can be enabled.
@@ -210,113 +218,170 @@ public final class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
 
+        LinearLayout toolbar = new LinearLayout(this);
+        toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        toolbar.setPadding(dp(14), dp(7), dp(14), dp(7));
+        toolbar.setBackgroundColor(SURFACE);
+
+        toolbarBack = button("‹", this::onBackPressed);
+        toolbarBack.setTextSize(25);
+        toolbarBack.setVisibility(View.GONE);
+        toolbarBack.setBackground(shape(SURFACE_ALT, 12));
+        toolbar.addView(toolbarBack, new LinearLayout.LayoutParams(dp(42), dp(42)));
+
+        ImageView mark = new ImageView(this);
+        mark.setImageResource(R.drawable.ic_mobox_symbol);
+        LinearLayout.LayoutParams markParams = new LinearLayout.LayoutParams(dp(34), dp(34));
+        markParams.leftMargin = dp(9);
+        toolbar.addView(mark, markParams);
+
+        toolbarTitle = text("Containers", 18, true);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        titleParams.leftMargin = dp(10);
+        toolbar.addView(toolbarTitle, titleParams);
+
+        toolbarAdd = button("+", this::createContainer);
+        toolbarAdd.setTextSize(24);
+        toolbarAdd.setBackground(shape(BLUE, 12));
+        toolbar.addView(toolbarAdd, new LinearLayout.LayoutParams(dp(46), dp(42)));
+        root.addView(toolbar, new LinearLayout.LayoutParams(-1, -2));
+
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
-
-        content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(18), dp(20), dp(18), dp(24));
-
-        addCard(content, brandHeader(), 18);
-        addCard(content, heroCard(), 18);
-
-        LinearLayout library = verticalCard();
-        LinearLayout libraryTop = new LinearLayout(this);
-        libraryTop.setGravity(Gravity.CENTER_VERTICAL);
-        TextView libraryTitle = text("Game Library", 17, true);
-        libraryTop.addView(libraryTitle, new LinearLayout.LayoutParams(0, -2, 1f));
-        library.addView(libraryTop);
-        TextView libraryDesc = muted(
-            "Import a Windows game folder or choose an .exe file.",
-            12);
-        libraryDesc.setLineSpacing(dp(2), 1f);
-        LinearLayout.LayoutParams libraryDescParams = new LinearLayout.LayoutParams(-1, -2);
-        libraryDescParams.topMargin = dp(7);
-        library.addView(libraryDesc, libraryDescParams);
-        Button addGame = button("＋  ADD WINDOWS GAME", this::openGameLibrary);
-        LinearLayout.LayoutParams addGameParams = new LinearLayout.LayoutParams(-1, -2);
-        addGameParams.topMargin = dp(13);
-        library.addView(addGame, addGameParams);
-        addCard(content, library, 18);
-
-        LinearLayout quick = verticalCard();
-        quick.addView(text("Quick Actions", 16, true));
-
-        LinearLayout quickRow = new LinearLayout(this);
-        quickRow.setOrientation(LinearLayout.HORIZONTAL);
-        Button create = button("＋  CREATE CONTAINER", this::createContainer);
-        Button refresh = button("↻  REFRESH", this::refreshContainers);
-        refresh.setBackground(shape(SURFACE_ALT, 14));
-        LinearLayout.LayoutParams q1 = new LinearLayout.LayoutParams(0, -2, 1f);
-        q1.rightMargin = dp(6);
-        LinearLayout.LayoutParams q2 = new LinearLayout.LayoutParams(0, -2, 1f);
-        q2.leftMargin = dp(6);
-        quickRow.addView(create, q1);
-        quickRow.addView(refresh, q2);
-        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
-        rowParams.topMargin = dp(13);
-        quick.addView(quickRow, rowParams);
-        addCard(content, quick, 18);
-
         containerArea = new LinearLayout(this);
         containerArea.setOrientation(LinearLayout.VERTICAL);
-        content.addView(containerArea);
-
-        LinearLayout runtime = verticalCard();
-        runtime.addView(text("Runtime Manager", 16, true));
-        runtime.addView(muted("Bundled Wine 11 runtime and package verification.", 12));
-        runtimeStatusText = muted("Checking runtime installation…", 11);
-        LinearLayout.LayoutParams runtimeStatusParams = new LinearLayout.LayoutParams(-1, -2);
-        runtimeStatusParams.topMargin = dp(9);
-        runtime.addView(runtimeStatusText, runtimeStatusParams);
-        Button runtimeButton = button("OPEN RUNTIME MANAGER", this::openRuntimeManager);
-        LinearLayout.LayoutParams runtimeButtonParams = new LinearLayout.LayoutParams(-1, -2);
-        runtimeButtonParams.topMargin = dp(12);
-        runtime.addView(runtimeButton, runtimeButtonParams);
-        addCard(content, runtime, 12);
-
-        LinearLayout engine = verticalCard();
-        engine.addView(text("Engine Status", 16, true));
-        engineStatusText = muted("Checking runtime…", 12);
-        engineStatusText.setLineSpacing(dp(2), 1f);
-        LinearLayout.LayoutParams engineParams = new LinearLayout.LayoutParams(-1, -2);
-        engineParams.topMargin = dp(8);
-        engine.addView(engineStatusText, engineParams);
-
-        LinearLayout engineActions = new LinearLayout(this);
-        engineActions.setOrientation(LinearLayout.HORIZONTAL);
-        Button diagnostics = button("TEST RUNTIME", this::refreshEngineStatus);
-        Button details = button("DETAIL", this::showEngineDetails);
-        details.setBackground(shape(SURFACE_ALT, 14));
-        LinearLayout.LayoutParams testParams = new LinearLayout.LayoutParams(0, -2, 1f);
-        testParams.rightMargin = dp(6);
-        LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(0, -2, 1f);
-        detailParams.leftMargin = dp(6);
-        engineActions.addView(diagnostics, testParams);
-        engineActions.addView(details, detailParams);
-        LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(-1, -2);
-        actionsParams.topMargin = dp(12);
-        engine.addView(engineActions, actionsParams);
-        addCard(content, engine, 18);
-
-        Button licenses = button("OPEN SOURCE LICENSES", this::showOpenSourceLicenses);
-        licenses.setBackground(shape(SURFACE_ALT, 14));
-        addCard(content, licenses, 10);
-
-        TextView footer = muted("MOBOX NATIVE  •  DEVELOPMENT BUILD", 9);
-        footer.setGravity(Gravity.CENTER);
-        footer.setLetterSpacing(0.08f);
-        content.addView(footer);
-
-        scroll.addView(content);
+        containerArea.setPadding(dp(14), dp(16), dp(14), dp(20));
+        scroll.addView(containerArea);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
-        setContentView(root);
 
-        refreshContainers();
-        refreshEngineStatus();
+        navigationBar = new LinearLayout(this);
+        navigationBar.setOrientation(LinearLayout.HORIZONTAL);
+        navigationBar.setGravity(Gravity.CENTER);
+        navigationBar.setPadding(dp(8), dp(7), dp(8), dp(7));
+        navigationBar.setBackgroundColor(SURFACE);
+        root.addView(navigationBar, new LinearLayout.LayoutParams(-1, -2));
+        navigationBar.addView(navItem("CONTAINERS", 0), new LinearLayout.LayoutParams(0, dp(48), 1f));
+        navigationBar.addView(navItem("LIBRARY", 1), new LinearLayout.LayoutParams(0, dp(48), 1f));
+        navigationBar.addView(navItem("SETTINGS", 2), new LinearLayout.LayoutParams(0, dp(48), 1f));
+
+        setContentView(root);
+        showMainPage(0);
         refreshRuntimeStatus();
         if (BuildConfig.BUNDLED_RUNTIME) installBundledRuntimeOnFirstLaunch();
+    }
+
+    private View navItem(String label, int page) {
+        TextView item = text(label, 10, true);
+        item.setGravity(Gravity.CENTER);
+        item.setPadding(dp(5), 0, dp(5), 0);
+        item.setBackground(shape(page == currentPage ? 0xFF253A59 : SURFACE, 12));
+        item.setTextColor(page == currentPage ? ACCENT : MUTED);
+        item.setOnClickListener(v -> showMainPage(page));
+        return item;
+    }
+
+    private void showMainPage(int page) {
+        currentPage = page;
+        selectedContainerId = null;
+        toolbarBack.setVisibility(View.GONE);
+        toolbarAdd.setVisibility(page == 0 ? View.VISIBLE : View.GONE);
+        navigationBar.setVisibility(View.VISIBLE);
+        toolbarTitle.setText(page == 0 ? "Containers" : page == 1 ? "Game Library" : "Settings");
+        navigationBar.removeAllViews();
+        navigationBar.addView(navItem("CONTAINERS", 0), new LinearLayout.LayoutParams(0, dp(48), 1f));
+        navigationBar.addView(navItem("LIBRARY", 1), new LinearLayout.LayoutParams(0, dp(48), 1f));
+        navigationBar.addView(navItem("SETTINGS", 2), new LinearLayout.LayoutParams(0, dp(48), 1f));
+        if (page == 0) refreshContainers();
+        else if (page == 1) renderLibraryPage();
+        else renderSettingsPage();
+    }
+
+    private void renderSettingsPage() {
+        containerArea.removeAllViews();
+        addSectionTitle(containerArea, "System", "Runtime and engine configuration.");
+        LinearLayout runtime = verticalCard();
+        runtime.addView(text("Wine 11 Runtime", 16, true));
+        runtimeStatusText = muted("Checking installation…", 12);
+        runtime.addView(runtimeStatusText);
+        Button runtimeButton = button("OPEN RUNTIME MANAGER", this::openRuntimeManager);
+        LinearLayout.LayoutParams runtimeButtonParams = new LinearLayout.LayoutParams(-1, -2);
+        runtimeButtonParams.topMargin = dp(10);
+        runtime.addView(runtimeButton, runtimeButtonParams);
+        addCard(containerArea, runtime, 12);
+
+        LinearLayout engine = verticalCard();
+        engine.addView(text("Engine diagnostics", 16, true));
+        engineStatusText = muted("Runtime has not been tested in this session.", 12);
+        engineStatusText.setLineSpacing(dp(2), 1f);
+        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, -2);
+        statusParams.topMargin = dp(6);
+        engine.addView(engineStatusText, statusParams);
+        Button test = button("RUN OPTIONAL RUNTIME CHECK", this::refreshEngineStatus);
+        LinearLayout.LayoutParams testParams = new LinearLayout.LayoutParams(-1, -2);
+        testParams.topMargin = dp(10);
+        engine.addView(test, testParams);
+        Button details = button("VIEW DIAGNOSTICS", this::showEngineDetails);
+        details.setBackground(shape(SURFACE_ALT, 12));
+        engine.addView(details, new LinearLayout.LayoutParams(-1, -2));
+        addCard(containerArea, engine, 12);
+
+        LinearLayout app = verticalCard();
+        app.addView(text("Application", 16, true));
+        Button licenses = button("OPEN SOURCE LICENSES", this::showOpenSourceLicenses);
+        licenses.setBackground(shape(SURFACE_ALT, 12));
+        LinearLayout.LayoutParams licenseParams = new LinearLayout.LayoutParams(-1, -2);
+        licenseParams.topMargin = dp(10);
+        app.addView(licenses, licenseParams);
+        addCard(containerArea, app, 12);
+        refreshRuntimeStatus();
+    }
+
+    private void renderLibraryPage() {
+        containerArea.removeAllViews();
+        addSectionTitle(containerArea, "Windows games", "Games are stored inside their selected container.");
+        worker.execute(() -> {
+            try {
+                List<ContainerConfig> containers = ContainerManager.list(this);
+                java.util.Map<String, List<GameLibraryManager.GameEntry>> gamesByContainer = new java.util.LinkedHashMap<>();
+                for (ContainerConfig cfg : containers) gamesByContainer.put(cfg.id, GameLibraryManager.list(this, cfg));
+                runOnUiThread(() -> {
+                    if (isFinishing() || currentPage != 1) return;
+                    containerArea.removeAllViews();
+                    addSectionTitle(containerArea, "Windows games", "Select a game to launch or add a game to a container.");
+                    if (containers.isEmpty()) {
+                        LinearLayout empty = verticalCard();
+                        empty.addView(text("No containers yet", 16, true));
+                        empty.addView(muted("Create a container before importing a Windows game.", 12));
+                        addCard(containerArea, empty, 12);
+                        return;
+                    }
+                    for (ContainerConfig cfg : containers) {
+                        LinearLayout card = verticalCard();
+                        card.addView(text(cfg.name, 15, true));
+                        List<GameLibraryManager.GameEntry> games = gamesByContainer.get(cfg.id);
+                        if (games == null || games.isEmpty()) {
+                            card.addView(muted("No games imported", 11));
+                        } else {
+                            for (GameLibraryManager.GameEntry game : games) {
+                                Button launch = button("▶  " + game.displayName, () -> launchGameDisplay(cfg, game.relativePath));
+                                launch.setBackground(shape(SURFACE_ALT, 12));
+                                LinearLayout.LayoutParams gameParams = new LinearLayout.LayoutParams(-1, -2);
+                                gameParams.topMargin = dp(6);
+                                card.addView(launch, gameParams);
+                            }
+                        }
+                        Button importFolder = button("＋  IMPORT GAME FOLDER", () -> selectWindowsGameFolder(cfg));
+                        LinearLayout.LayoutParams importParams = new LinearLayout.LayoutParams(-1, -2);
+                        importParams.topMargin = dp(9);
+                        card.addView(importFolder, importParams);
+                        addCard(containerArea, card, 10);
+                    }
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> Toast.makeText(this, "Library error: " + error.getMessage(), Toast.LENGTH_LONG).show());
+            }
+        });
     }
 
     private void showOpenSourceLicenses() {
