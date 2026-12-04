@@ -105,6 +105,9 @@ public final class GameDisplayActivity extends Activity {
             display = new EmbeddedX11Display(this, surface, main, new EmbeddedX11Display.Listener() {
                 @Override public void onReady(EmbeddedX11Display.DisplayInfo info) {
                     status.setText("Embedded X11 is ready. Starting Wine 11…");
+                    surface.requestFocus();
+                    EmbeddedX11Display current = display;
+                    if (current != null) current.focus();
                     launchGame(info);
                 }
 
@@ -114,6 +117,9 @@ public final class GameDisplayActivity extends Activity {
 
                 @Override public void onServerExit(int exitCode, String logPath) {
                     if (!closing && !isFinishing()) {
+                        releaseVirtualKeys();
+                        Process running = gameProcess;
+                        if (running != null && running.isAlive()) running.destroy();
                         status.setText("X11 server exited (" + exitCode + "). Log: " + logPath);
                     }
                 }
