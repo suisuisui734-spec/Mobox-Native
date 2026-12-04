@@ -164,14 +164,14 @@ public final class MainActivity extends Activity {
         eyebrow.setLetterSpacing(0.08f);
         hero.addView(eyebrow);
 
-        TextView headline = text("Your PC games,\non Android.", 29, true);
+        TextView headline = text("Windows runtime,\nbuilt for Android.", 27, true);
         headline.setLineSpacing(dp(1), 1f);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-1, -2);
         titleParams.topMargin = dp(12);
         hero.addView(headline, titleParams);
 
         TextView description = text(
-            "A standalone Mobox-style environment built around Wine 11 and Box64.",
+            "Wine 11  •  Box64  •  ARM64",
             12, false);
         description.setTextColor(0xFFD6E7F8);
         description.setLineSpacing(dp(3), 1f);
@@ -226,11 +226,6 @@ public final class MainActivity extends Activity {
         libraryTop.setGravity(Gravity.CENTER_VERTICAL);
         TextView libraryTitle = text("Game Library", 17, true);
         libraryTop.addView(libraryTitle, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView experimental = text("ENGINE GATED", 9, true);
-        experimental.setTextColor(0xFFFFD28A);
-        experimental.setPadding(dp(8), dp(5), dp(8), dp(5));
-        experimental.setBackground(shape(0x33FFB547, 30));
-        libraryTop.addView(experimental);
         library.addView(libraryTop);
         TextView libraryDesc = muted(
             "Import a Windows game folder or choose an .exe file.",
@@ -247,10 +242,6 @@ public final class MainActivity extends Activity {
 
         LinearLayout quick = verticalCard();
         quick.addView(text("Quick Actions", 16, true));
-        TextView quickDesc = muted("Manage your isolated Windows environments.", 12);
-        LinearLayout.LayoutParams quickDescParams = new LinearLayout.LayoutParams(-1, -2);
-        quickDescParams.topMargin = dp(4);
-        quick.addView(quickDesc, quickDescParams);
 
         LinearLayout quickRow = new LinearLayout(this);
         quickRow.setOrientation(LinearLayout.HORIZONTAL);
