@@ -29,6 +29,48 @@ public class ContainerConfigTest {
         }
     }
 
+    @Test public void containerSettingsPersistPresetAndEnvironmentVariables() throws Exception {
+        ContainerConfig original = new ContainerConfig(ID, "Game", "", "auto", 1280, 720)
+                .withBox64Preset(Box64PresetConfig.STABILITY)
+                .withEnvironmentVariables("MESA_EXTENSION_MAX_YEAR=2003\\nDXVK_HUD=fps");
+
+        JSONObject saved = original.toJson();
+        assertEquals(2, saved.getInt("schema_version"));
+        ContainerConfig restored = ContainerConfig.fromJson(saved);
+        assertEquals(Box64PresetConfig.STABILITY, restored.box64Preset);
+        assertEquals("2003", restored.environmentMap().get("MESA_EXTENSION_MAX_YEAR"));
+        assertEquals("fps", restored.environmentMap().get("DXVK_HUD"));
+    }
+
+    @Test public void schemaOneContainersReceiveCurrentDefaults() throws Exception {
+        JSONObject json = new JSONObject();
+        json.put("schema_version", 1);
+        json.put("id", ID);
+        json.put("name", "Old container");
+        ContainerConfig migrated = ContainerConfig.fromJson(json);
+        assertEquals(Box64PresetConfig.PERFORMANCE, migrated.box64Preset);
+        assertTrue(migrated.environmentVariables.isEmpty());
+    }
+
+    @Test public void rejectsReservedLauncherVariables() {
+        try {
+            new ContainerConfig(ID, "Game", "", "auto", 1280, 720)
+                    .withEnvironmentVariables("WINEPREFIX=/tmp/other");
+            fail("Launcher-owned environment variables must stay protected");
+        } catch (IllegalArgumentException expected) { }
+    }
+
+    @Test public void rejectsMalformedAndDuplicateEnvironmentVariables() {
+        for (String raw : new String[]{"MESA_EXTENSION_MAX_YEAR", "1BAD=value",
+                "DXVK_HUD=fps\\nDXVK_HUD=devinfo"}) {
+            try {
+                new ContainerConfig(ID, "Game", "", "auto", 1280, 720)
+                        .withEnvironmentVariables(raw);
+                fail("Expected invalid environment variables: " + raw);
+            } catch (IllegalArgumentException expected) { }
+        }
+    }
+
     @Test public void migratesLegacyGraphicsPlaceholdersToAuto() throws Exception {
         JSONObject json = new JSONObject();
         json.put("schema_version", 1);
