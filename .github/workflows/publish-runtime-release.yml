@@ -46,7 +46,7 @@ jobs:
           test "$runtime_id" = "mobox-native-full"
           test "$abi" = "arm64-v8a"
           tar --zstd -tf "$archive" | grep -q '^LICENSES/PROOT-COPYING$'
-          tar --zstd -tf "$archive" | grep -q '^LICENSES/TALLOC-COPYING$'
+          tar --zstd -tf "$archive" | grep -q '^LICENSES/TALLOC-LICENSE.txt$'
           tar --zstd -tf "$archive" | grep -q '^LICENSES/BOX64-LICENSE$'
           tar --zstd -tf "$archive" | grep -Eq '^LICENSES/WINE-(COPYING|LICENSE)$'
           sha="$(awk '{print $1}' "$checksum")"
