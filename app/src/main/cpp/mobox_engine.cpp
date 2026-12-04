@@ -170,6 +170,8 @@ std::string probeVulkan() {
                             enumerateDeviceExtensions, VK_KHR_SWAPCHAIN_EXTENSION_NAME);
                     const bool hasMaintenance5 = hasDeviceExtension(devices[index],
                             enumerateDeviceExtensions, "VK_KHR_maintenance5");
+                    // This reports API promotion/extension visibility only, not the optional
+                    // descriptor-indexing feature bits required by a specific Vulkan application.
                     const bool hasDescriptorIndexing = properties.apiVersion >= VK_API_VERSION_1_2
                             || hasDeviceExtension(devices[index], enumerateDeviceExtensions,
                                     "VK_EXT_descriptor_indexing");
@@ -179,7 +181,7 @@ std::string probeVulkan() {
                             enumerateDeviceExtensions, "VK_KHR_push_descriptor");
                     out << "; swapchain_extension=" << (hasSwapchain ? "yes" : "no")
                         << "; maintenance5_extension=" << (hasMaintenance5 ? "yes" : "no")
-                        << "; descriptor_indexing=" << (hasDescriptorIndexing ? "yes" : "no")
+                        << "; descriptor_indexing_api_or_extension=" << (hasDescriptorIndexing ? "yes" : "no")
                         << "; robustness2_extension=" << (hasRobustness2 ? "yes" : "no")
                         << "; push_descriptor_extension=" << (hasPushDescriptor ? "yes" : "no");
                 }
