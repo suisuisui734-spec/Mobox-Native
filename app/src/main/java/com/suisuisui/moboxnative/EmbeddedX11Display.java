@@ -278,7 +278,18 @@ final class EmbeddedX11Display implements SurfaceHolder.Callback, AutoCloseable 
         X11Session current = session;
         if (current != null) current.close();
         Process running = process;
-        if (running != null) running.destroy();
+        if (running != null && running.isAlive()) {
+            running.destroy();
+            try {
+                if (!running.waitFor(1500, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                    running.destroyForcibly();
+                    running.waitFor(500, java.util.concurrent.TimeUnit.MILLISECONDS);
+                }
+            } catch (InterruptedException interrupted) {
+                running.destroyForcibly();
+                Thread.currentThread().interrupt();
+            }
+        }
         worker.shutdownNow();
         deleteTree(directory);
     }
