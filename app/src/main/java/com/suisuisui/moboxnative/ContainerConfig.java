@@ -14,7 +14,7 @@ public final class ContainerConfig {
     private static final Pattern ENV_NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
     private static final Set<String> RESERVED_ENV = Set.of(
             "HOME", "USER", "TMPDIR", "PATH", "DISPLAY", "XAUTHORITY",
-            "WINEPREFIX", "WINEARCH", "LD_LIBRARY_PATH", "LD_PRELOAD", "LD_AUDIT", "LD_DEBUG",
+            "WINEPREFIX", "WINEARCH", "WINEDLLOVERRIDES", "LD_LIBRARY_PATH", "LD_PRELOAD", "LD_AUDIT", "LD_DEBUG",
             "BOX64_LD_LIBRARY_PATH", "PROOT_TMP_DIR", "PROOT_LOADER",
             "XDG_RUNTIME_DIR", "PIPEWIRE_RUNTIME_DIR", "PIPEWIRE_REMOTE",
             "PULSE_RUNTIME_PATH", "PULSE_SERVER"
@@ -39,15 +39,13 @@ public final class ContainerConfig {
             throw new IllegalArgumentException("Invalid container name");
         if (width < 640 || width > 3840 || height < 480 || height > 2160)
             throw new IllegalArgumentException("Resolution outside supported limits");
-        if (graphicsBackend == null || (!"auto".equals(graphicsBackend) && !"software".equals(graphicsBackend)))
-            throw new IllegalArgumentException("Supported graphics renderers are auto and software");
         if (!Box64PresetConfig.isSupported(box64Preset))
             throw new IllegalArgumentException("Unsupported Box64 preset: " + box64Preset);
 
         this.id=id;
         this.name=name.trim();
         this.runtimeId=runtimeId == null ? "" : runtimeId;
-        this.graphicsBackend=graphicsBackend;
+        this.graphicsBackend=GraphicsBackendConfig.normalize(graphicsBackend);
         this.width=width;
         this.height=height;
         this.box64Preset=box64Preset;
