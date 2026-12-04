@@ -92,6 +92,48 @@ public final class RuntimeManager {
         }
     }
 
+    public static File importBundledAndVerify(Context context, RuntimeCatalog.PackageEntry entry,
+                                               InputStream bundled, DownloadProgressListener progress) throws Exception {
+        if (bundled==null) throw new IllegalArgumentException("Bundled runtime asset is missing");
+        File dir=versionDir(context,entry);
+        if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("Cannot create runtime directory");
+        File part=new File(dir,"package.part"), ready=new File(dir,"package.verified");
+        MessageDigest md=MessageDigest.getInstance("SHA-256");
+        long total=0,lastReported=0;
+        if(progress!=null) progress.onProgress(0,entry.sizeBytes);
+        try(InputStream in=bundled; FileOutputStream out=new FileOutputStream(part,false)) {
+            byte[] buffer=new byte[65536]; int n;
+            while((n=in.read(buffer))!=-1) {
+                total+=n;
+                if(total>entry.sizeBytes) throw new IllegalStateException("Bundled package exceeds catalog size");
+                md.update(buffer,0,n);
+                out.write(buffer,0,n);
+                if(progress!=null && (total-lastReported>=1024*1024 || total==entry.sizeBytes)) {
+                    progress.onProgress(total,entry.sizeBytes);
+                    lastReported=total;
+                }
+            }
+            out.getFD().sync();
+        } catch(Exception ex) {
+            //noinspection ResultOfMethodCallIgnored
+            part.delete();
+            throw ex;
+        }
+        if(total!=entry.sizeBytes) {
+            //noinspection ResultOfMethodCallIgnored
+            part.delete();
+            throw new IllegalStateException("Bundled package size mismatch: "+total+" / "+entry.sizeBytes);
+        }
+        if(!toHex(md.digest()).equals(entry.sha256)) {
+            //noinspection ResultOfMethodCallIgnored
+            part.delete();
+            throw new SecurityException("Bundled runtime SHA-256 mismatch");
+        }
+        if(ready.exists() && !ready.delete()) throw new IllegalStateException("Cannot replace verified package");
+        if(!part.renameTo(ready)) throw new IllegalStateException("Cannot finalize bundled package");
+        return ready;
+    }
+
     public static File extractVerified(Context context, RuntimeCatalog.PackageEntry entry) throws Exception {
         if (!"zip".equals(entry.archiveFormat) && !"tar.zst".equals(entry.archiveFormat)
                 && !"tzst".equals(entry.archiveFormat)) throw new IllegalArgumentException("Unsupported archive format");
