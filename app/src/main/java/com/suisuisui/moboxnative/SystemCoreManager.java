@@ -40,6 +40,9 @@ public final class SystemCoreManager {
             File proot=new File(root,"bin/proot");
             File linuxRoot=new File(root,"linux-rootfs");
             File box64=new File(linuxRoot,"usr/local/bin/box64");
+            File glibcLoader=new File(linuxRoot,"lib/ld-linux-aarch64.so.1");
+            if (!glibcLoader.isFile())
+                return new Report(false,"ARM64 glibc dynamic loader is missing from the bundled Linux rootfs.");
             if (!ElfBinaryInspector.isAarch64Executable(proot))
                 return new Report(false,"Bundled Android ARM64 PRoot is missing or invalid.");
             if (!linuxRoot.isDirectory() || !ElfBinaryInspector.isAarch64Executable(box64))
@@ -77,6 +80,9 @@ public final class SystemCoreManager {
                 throw new IllegalStateException("Bundled System Core manifest is incompatible");
             File proot=new File(installed,"bin/proot");
             File box64=new File(installed,"linux-rootfs/usr/local/bin/box64");
+            File glibcLoader=new File(installed,"linux-rootfs/lib/ld-linux-aarch64.so.1");
+            if (!glibcLoader.isFile())
+                throw new IllegalStateException("ARM64 glibc dynamic loader is missing from bundled Linux rootfs");
             if (!ElfBinaryInspector.isAarch64Executable(proot))
                 throw new IllegalStateException("Bundled PRoot is not a valid Android ARM64 executable");
             if (!ElfBinaryInspector.isAarch64Executable(box64))
