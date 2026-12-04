@@ -155,8 +155,13 @@ public final class RuntimeArchiveExtractor {
         Path targetPath;
         try {
             Path raw=Paths.get(target);
-            targetPath=(raw.isAbsolute() ? root.resolve(raw.toString().substring(1)) : linkPath.getParent().resolve(raw))
-                    .normalize();
+            if (raw.isAbsolute()) {
+                String guestPath = target;
+                while (guestPath.startsWith("/")) guestPath = guestPath.substring(1);
+                targetPath = root.resolve(guestPath).normalize();
+            } else {
+                targetPath = linkPath.getParent().resolve(raw).normalize();
+            }
         } catch (InvalidPathException invalid) {
             throw new IOException("Invalid symbolic link target",invalid);
         }
