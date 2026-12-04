@@ -301,10 +301,10 @@ public final class MainActivity extends Activity {
 
     private void renderSettingsPage() {
         containerArea.removeAllViews();
-        addSectionTitle(containerArea, "System", "Runtime and engine configuration.");
-        LinearLayout runtime = verticalCard();
-        runtime.addView(text("Wine 11 Runtime", 16, true));
-        runtimeStatusText = muted("Checking installation…", 12);
+        addSectionTitle(containerArea, "Settings", "Application, runtime components and default container options.");
+
+        LinearLayout runtime = settingsGroup("Runtime", "Wine 11 environment package");
+        runtimeStatusText = muted("Checking runtime installation…", 12);
         runtime.addView(runtimeStatusText);
         Button runtimeButton = button("OPEN RUNTIME MANAGER", this::openRuntimeManager);
         LinearLayout.LayoutParams runtimeButtonParams = new LinearLayout.LayoutParams(-1, -2);
@@ -312,31 +312,104 @@ public final class MainActivity extends Activity {
         runtime.addView(runtimeButton, runtimeButtonParams);
         addCard(containerArea, runtime, 12);
 
-        LinearLayout engine = verticalCard();
-        engine.addView(text("Engine diagnostics", 16, true));
-        engineStatusText = muted("Runtime has not been tested in this session.", 12);
+        LinearLayout components = settingsGroup("Installed components", "Host and guest execution layers packaged by Mobox Native");
+        RuntimeBundle bundle = RuntimeBundle.find(this);
+        addComponentStatus(components, "PRoot", bundle != null && bundle.proot().canExecute());
+        addComponentStatus(components, "Box64 ARM64", bundle != null && bundle.box64().canExecute());
+        addComponentStatus(components, "Wine 11", bundle != null && bundle.wine64().isFile());
+        addComponentStatus(components, "Embedded X11 display", true);
+        addComponentStatus(components, "DXVK / VKD3D", false);
+        TextView componentNote = muted("DXVK and VKD3D are not bundled or exposed as selectable components yet. They will appear here only when a verified package and working installer are added.", 10);
+        LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
+        noteParams.topMargin = dp(7);
+        components.addView(componentNote, noteParams);
+        addCard(containerArea, components, 12);
+
+        LinearLayout defaults = settingsGroup("Default container setup", "Applied to newly created containers; each container can be changed individually.");
+        String[] presetIds = Box64PresetConfig.ids();
+        String[] presetLabels = {"Stability", "Conservative", "Intermediate", "Performance"};
+        Spinner preset = new Spinner(this);
+        preset.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, presetLabels));
+        android.content.SharedPreferences prefs = getSharedPreferences("mobox.native", MODE_PRIVATE);
+        String savedPreset = prefs.getString("default_box64_preset", Box64PresetConfig.PERFORMANCE);
+        for (int i = 0; i < presetIds.length; i++) if (presetIds[i].equals(savedPreset)) preset.setSelection(i);
+        addFormField(defaults, "Default Box64 preset", preset);
+        String[] resolutionLabels = {"960 × 540", "1280 × 720", "1600 × 900", "1920 × 1080"};
+        int[][] resolutionValues = {{960,540},{1280,720},{1600,900},{1920,1080}};
+        Spinner resolution = new Spinner(this);
+        resolution.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, resolutionLabels));
+        int selectedResolution = prefs.getInt("default_resolution_index", 1);
+        resolution.setSelection(Math.max(0, Math.min(resolutionLabels.length - 1, selectedResolution)));
+        addFormField(defaults, "Default display resolution", resolution);
+        Button saveDefaults = button("SAVE DEFAULTS", () -> {
+            prefs.edit().putString("default_box64_preset", presetIds[preset.getSelectedItemPosition()])
+                    .putInt("default_resolution_index", resolution.getSelectedItemPosition()).apply();
+            Toast.makeText(this, "Default container settings saved", Toast.LENGTH_SHORT).show();
+        });
+        LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(-1, -2);
+        saveParams.topMargin = dp(12);
+        defaults.addView(saveDefaults, saveParams);
+        addCard(containerArea, defaults, 12);
+
+        LinearLayout engine = settingsGroup("Diagnostics", "Optional technical checks. These do not need to be run before opening a game list.");
+        engineStatusText = muted("Runtime diagnostics have not been run in this session.", 12);
         engineStatusText.setLineSpacing(dp(2), 1f);
-        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, -2);
-        statusParams.topMargin = dp(6);
-        engine.addView(engineStatusText, statusParams);
-        Button test = button("RUN OPTIONAL RUNTIME CHECK", this::refreshEngineStatus);
+        engine.addView(engineStatusText);
+        Button test = button("RUN RUNTIME CHECK", this::refreshEngineStatus);
         LinearLayout.LayoutParams testParams = new LinearLayout.LayoutParams(-1, -2);
-        testParams.topMargin = dp(10);
+        testParams.topMargin = dp(9);
         engine.addView(test, testParams);
-        Button details = button("VIEW DIAGNOSTICS", this::showEngineDetails);
+        Button graphics = button("CHECK GRAPHICS CAPABILITIES", this::showGraphicsDetails);
+        graphics.setBackground(shape(SURFACE_ALT, 12));
+        engine.addView(graphics, new LinearLayout.LayoutParams(-1, -2));
+        Button details = button("VIEW ENGINE LOG DETAILS", this::showEngineDetails);
         details.setBackground(shape(SURFACE_ALT, 12));
         engine.addView(details, new LinearLayout.LayoutParams(-1, -2));
         addCard(containerArea, engine, 12);
 
-        LinearLayout app = verticalCard();
-        app.addView(text("Application", 16, true));
+        LinearLayout app = settingsGroup("Application", "Mobox Native information and open-source notices");
         Button licenses = button("OPEN SOURCE LICENSES", this::showOpenSourceLicenses);
         licenses.setBackground(shape(SURFACE_ALT, 12));
-        LinearLayout.LayoutParams licenseParams = new LinearLayout.LayoutParams(-1, -2);
-        licenseParams.topMargin = dp(10);
-        app.addView(licenses, licenseParams);
+        app.addView(licenses, new LinearLayout.LayoutParams(-1, -2));
         addCard(containerArea, app, 12);
         refreshRuntimeStatus();
+    }
+
+    private void addComponentStatus(LinearLayout parent, String name, boolean installed) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView label = text(name, 12, true);
+        row.addView(label, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView state = text(installed ? "INSTALLED" : "NOT AVAILABLE", 9, true);
+        state.setTextColor(installed ? 0xFF79D6A1 : 0xFFFFC47D);
+        row.addView(state);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(8);
+        parent.addView(row, params);
+    }
+
+    private void showGraphicsDetails() {
+        ProgressDialog progress = new ProgressDialog(this);
+        progress.setTitle("Graphics capabilities");
+        progress.setMessage("Querying Android Vulkan and OpenGL ES…");
+        progress.setIndeterminate(true);
+        progress.setCancelable(false);
+        progress.show();
+        worker.execute(() -> {
+            GraphicsCompatibility.Report report = GraphicsCompatibility.inspect(this);
+            runOnUiThread(() -> {
+                if (progress.isShowing()) progress.dismiss();
+                if (isFinishing()) return;
+                String message = report.detail + "\\n\\nThis probe does not install GPU drivers or guarantee guest Direct3D compatibility.";
+                TextView body = muted(message, 12);
+                body.setTextIsSelectable(true);
+                ScrollView scroll = new ScrollView(this);
+                scroll.setPadding(dp(12), dp(8), dp(12), dp(8));
+                scroll.addView(body);
+                new AlertDialog.Builder(this).setTitle("Graphics report").setView(scroll)
+                        .setPositiveButton("Close", null).show();
+            });
+        });
     }
 
     private void renderLibraryPage() {
@@ -533,12 +606,15 @@ public final class MainActivity extends Activity {
         String[] presetNames = {"Stability", "Conservative", "Intermediate", "Performance"};
         Spinner resolutionPicker = new Spinner(this);
         resolutionPicker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, resolutions));
-        resolutionPicker.setSelection(1);
+        resolutionPicker.setSelection(Math.max(0, Math.min(dimensions.length - 1,
+                defaults.getInt("default_resolution_index", 1))));
         Spinner rendererPicker = new Spinner(this);
         rendererPicker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, renderers));
         Spinner presetPicker = new Spinner(this);
         presetPicker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, presetNames));
-        presetPicker.setSelection(3);
+        android.content.SharedPreferences defaults = getSharedPreferences("mobox.native", MODE_PRIVATE);
+        String defaultPreset = defaults.getString("default_box64_preset", Box64PresetConfig.PERFORMANCE);
+        for (int i = 0; i < presetIds.length; i++) if (presetIds[i].equals(defaultPreset)) presetPicker.setSelection(i);
 
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
