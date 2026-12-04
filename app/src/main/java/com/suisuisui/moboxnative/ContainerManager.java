@@ -58,10 +58,10 @@ public final class ContainerManager {
         return result;
     }
 
-    public static synchronized ContainerConfig assignFullRuntime(Context c,ContainerConfig cfg) throws Exception {
-        RuntimeBundle bundle=RuntimeBundle.find(c);
-        if(bundle==null) throw new IllegalStateException("Verified mobox-native-full runtime is not installed");
-        ContainerConfig updated=cfg.withRuntime(RuntimeBundle.RUNTIME_ID);
+    public static synchronized ContainerConfig assignWineRuntime(Context c,ContainerConfig cfg) throws Exception {
+        File wine=WineRuntimeManager.wine64(c);
+        if(wine==null) throw new IllegalStateException("Verified Wine 11 runtime is not installed");
+        ContainerConfig updated=cfg.withRuntime(WineRuntimeManager.RUNTIME_ID);
         update(c,updated);
         return updated;
     }
