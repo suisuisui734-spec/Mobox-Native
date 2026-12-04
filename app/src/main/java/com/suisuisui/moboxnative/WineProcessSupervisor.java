@@ -38,6 +38,11 @@ public final class WineProcessSupervisor {
     }
 
     static Process start(Context context,ContainerConfig container,File executable,File outputLog) throws Exception {
+        return start(context, container, executable, outputLog, null);
+    }
+
+    static Process start(Context context, ContainerConfig container, File executable,
+                         File outputLog, EmbeddedX11Display.DisplayInfo display) throws Exception {
         if(container==null) throw new IllegalArgumentException("Container is required");
         if(!WinePrefixManager.STATE_READY.equals(WinePrefixManager.getState(context,container)))
             throw new IllegalStateException("Wine prefix has not been initialized");
@@ -46,7 +51,7 @@ public final class WineProcessSupervisor {
         String relative=containerRoot.toPath().relativize(canonicalExecutable.toPath())
                 .toString().replace(File.separatorChar,'/');
         return startWineCommand(context,container,containerRoot,
-                java.util.Collections.singletonList("/container/"+relative),outputLog);
+                java.util.Collections.singletonList("/container/"+relative),outputLog,display);
     }
 
     static Process startWineCommand(Context context,ContainerConfig container,
@@ -63,6 +68,12 @@ public final class WineProcessSupervisor {
 
     private static Process startWineCommand(Context context,ContainerConfig container,File containerRoot,
                                             List<String> wineArguments,File outputLog) throws Exception {
+        return startWineCommand(context, container, containerRoot, wineArguments, outputLog, null);
+    }
+
+    private static Process startWineCommand(Context context,ContainerConfig container,File containerRoot,
+                                            List<String> wineArguments,File outputLog,
+                                            EmbeddedX11Display.DisplayInfo display) throws Exception {
         if(container==null) throw new IllegalArgumentException("Container is required");
         if(!RuntimeBundle.RUNTIME_ID.equals(container.runtimeId))
             throw new IllegalStateException("Container is not assigned to the Wine 11 composite runtime");
@@ -81,9 +92,16 @@ public final class WineProcessSupervisor {
         if(!home.isDirectory() && !home.mkdirs())
             throw new IllegalStateException("Cannot create container HOME directory");
 
-        List<PRootLauncher.BindMount> binds=Arrays.asList(
+        List<PRootLauncher.BindMount> binds=new ArrayList<>(Arrays.asList(
                 new PRootLauncher.BindMount(bundle.wineRoot(),"/wine-rootfs"),
-                new PRootLauncher.BindMount(containerRoot,"/container"));
+                new PRootLauncher.BindMount(containerRoot,"/container")));
+        if (display != null) {
+            if (display.display == null || !display.display.matches("[0-9]{1,5}")
+                    || !display.directory.isDirectory() || !display.authority.isFile()) {
+                throw new IllegalStateException("Embedded X11 display credentials are incomplete");
+            }
+            binds.add(new PRootLauncher.BindMount(display.directory, "/tmp/mobox-x11"));
+        }
         List<String> command=PRootLauncher.buildCommand(bundle.proot(),bundle.linuxRoot(),
                 "/container",binds,buildGuestCommand(wineArguments));
 
@@ -100,6 +118,11 @@ public final class WineProcessSupervisor {
         env.put("BOX64_LD_LIBRARY_PATH",
                 "/wine-rootfs/lib/x86_64-linux-gnu:/wine-rootfs/usr/lib/x86_64-linux-gnu"
                 +":/wine-rootfs/usr/lib/wine/x86_64-unix:/wine-rootfs/usr/lib/wine");
+        if (display != null) {
+            env.put("DISPLAY", ":" + display.display);
+            env.put("XAUTHORITY", "/tmp/mobox-x11/Xauthority");
+            env.put("TMPDIR", "/tmp");
+        }
         return builder.start();
     }
 
