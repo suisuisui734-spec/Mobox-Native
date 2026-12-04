@@ -28,7 +28,8 @@
 - Embedded X11 server startup, Binder authentication, display number allocation, socket path, and Surface presentation need physical-device validation.
 - The embedded X11 renderer is not Wine's Direct3D backend. There is no validated WineD3D/OpenGL or DXVK/Vulkan graphics translation path yet.
 - VKD3D-Proton/Direct3D 12 support is not integrated.
-- Audio routing, native XInput/DirectInput devices, remappable controller profiles, haptics, and suspend/resume remain incomplete. The current controller support is a keyboard fallback for games that accept keyboard input.
+- The app now creates filesystem Unix-domain audio server sockets through a small JNI/POSIX bridge and forwards accepted descriptors to the embedded PipeWire/AAudio engine. This resolves the Android Java API mismatch in the previous socket implementation, but audio playback, guest-client interoperability, suspend/resume and device behavior still require physical-device validation.
+- Native XInput/DirectInput devices, remappable controller profiles and haptics remain incomplete. The current controller support is a keyboard fallback for games that accept keyboard input.
 - Game and X11 shutdown now attempts bounded descendant termination via the owning process PID; this still needs stress testing on Android to catch orphan processes.
 - No compatibility list, benchmark, FPS/frame-pacing, thermal, or memory results exist for the Infinix Hot 50 4G.
 
