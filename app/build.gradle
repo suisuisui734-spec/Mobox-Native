@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace 'com.suisuisui.moboxnative'
-    compileSdk 37
+    compileSdk 36
     ndkVersion '27.3.13750724'
 
     buildFeatures {
