@@ -46,6 +46,18 @@ public final class RuntimeInstaller {
 
     public static File installBundled(Context context, RuntimeCatalog.PackageEntry entry,
                                       java.io.InputStream asset, ProgressListener progress) throws Exception {
+        RuntimeBundle existingBundle=RuntimeBundle.find(context);
+        if(existingBundle!=null) {
+            if(!ElfBinaryInspector.isAarch64Executable(existingBundle.proot())
+                    || !ElfBinaryInspector.isAarch64Executable(existingBundle.box64())
+                    || !ElfBinaryInspector.isWineExecutable(existingBundle.wine64()))
+                throw new IllegalStateException("Existing runtime ELF validation failed");
+            File marker=new File(existingBundle.root(),".mobox-installed");
+            if(!marker.exists() && !marker.createNewFile())
+                throw new IllegalStateException("Cannot mark existing runtime as installed");
+            notifyProgress(progress,"Existing runtime verified; no extraction needed",1,1);
+            return existingBundle.root();
+        }
         if(isInstalled(context,entry)) {
             File existing=new File(new File(new File(new File(context.getFilesDir(),"runtimes"),entry.id),entry.version),"root");
             notifyProgress(progress,"Runtime already installed",1,1);
