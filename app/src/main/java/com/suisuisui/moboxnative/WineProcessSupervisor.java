@@ -7,56 +7,78 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Starts a Wine process inside the ARM64 Box64 guest using PRoot bind mounts.
- * Prefix creation and physical-device compatibility remain separate validation gates.
- */
+/** Starts Wine 11 programs inside the ARM64 Box64 guest using PRoot bind mounts. */
 public final class WineProcessSupervisor {
     private WineProcessSupervisor() {}
+
+    static List<String> buildGuestCommand(List<String> wineArguments) {
+        if(wineArguments==null || wineArguments.isEmpty())
+            throw new IllegalArgumentException("Wine program arguments are required");
+        List<String> command=new ArrayList<>(Arrays.asList(
+                "/usr/local/bin/box64",
+                "/wine-rootfs/usr/lib/wine/wine64"));
+        for(String arg:wineArguments) {
+            if(arg==null || arg.isEmpty() || arg.indexOf('\\0')>=0
+                    || (!arg.startsWith("/") && arg.startsWith("-")))
+                throw new IllegalArgumentException("Invalid Wine argument");
+            command.add(arg);
+        }
+        return command;
+    }
 
     static List<String> buildGuestCommand(String guestExecutable) {
         if(guestExecutable==null || !guestExecutable.startsWith("/container/")
                 || guestExecutable.contains("/../") || guestExecutable.endsWith("/..")
                 || guestExecutable.indexOf('\\0')>=0)
             throw new IllegalArgumentException("Windows executable must be inside the container");
-        return new ArrayList<>(Arrays.asList(
-                "/usr/local/bin/box64",
-                "/wine-rootfs/usr/lib/wine/wine64",
-                guestExecutable));
+        return buildGuestCommand(java.util.Collections.singletonList(guestExecutable));
     }
 
     public static Process start(Context context,ContainerConfig container,File executable) throws Exception {
+        if(!WinePrefixManager.STATE_READY.equals(WinePrefixManager.getState(context,container)))
+            throw new IllegalStateException("Wine prefix has not been initialized");
+        File canonicalExecutable=validateContainerExecutable(context,container,executable);
+        File containerRoot=canonicalExecutable.getParentFile();
+        while(containerRoot!=null && !containerRoot.getName().equals(container.id))
+            containerRoot=containerRoot.getParentFile();
+        if(containerRoot==null) throw new SecurityException("Container root was not found");
+        String relative=containerRoot.toPath().relativize(canonicalExecutable.toPath())
+                .toString().replace(File.separatorChar,'/');
+        return startWineCommand(context,container,containerRoot,
+                java.util.Collections.singletonList("/container/"+relative));
+    }
+
+    static Process startWineCommand(Context context,ContainerConfig container,
+                                    List<String> wineArguments) throws Exception {
+        File containerRoot=new File(new File(context.getFilesDir(),"containers"),container.id).getCanonicalFile();
+        return startWineCommand(context,container,containerRoot,wineArguments);
+    }
+
+    private static Process startWineCommand(Context context,ContainerConfig container,File containerRoot,
+                                            List<String> wineArguments) throws Exception {
         if(container==null) throw new IllegalArgumentException("Container is required");
         if(!RuntimeBundle.RUNTIME_ID.equals(container.runtimeId))
             throw new IllegalStateException("Container is not assigned to the Wine 11 composite runtime");
-        if(executable==null || !executable.isFile()
-                || !executable.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".exe"))
-            throw new IllegalArgumentException("Select a Windows .exe file");
-
         File containersRoot=new File(context.getFilesDir(),"containers").getCanonicalFile();
-        File containerRoot=new File(containersRoot,container.id).getCanonicalFile();
+        containerRoot=containerRoot.getCanonicalFile();
         if(!containerRoot.getParentFile().equals(containersRoot) || !containerRoot.isDirectory())
             throw new SecurityException("Invalid container directory");
-        File canonicalExecutable=executable.getCanonicalFile();
-        if(!canonicalExecutable.toPath().startsWith(containerRoot.toPath()))
-            throw new SecurityException("Game executable must be stored inside this container");
-
-        if(!WinePrefixManager.STATE_READY.equals(WinePrefixManager.getState(context,container)))
-            throw new IllegalStateException("Wine prefix has not been initialized");
 
         RuntimeBundle bundle=RuntimeBundle.find(context);
         if(bundle==null) throw new IllegalStateException("Verified composite runtime is not installed");
-        if(!bundle.proot().canExecute() || !bundle.box64().canExecute() || !bundle.wine64().isFile())
+        if(!bundle.proot().canExecute() || !bundle.box64().canExecute()
+                || !bundle.wine64().isFile())
             throw new IllegalStateException("Runtime executables are missing or not executable");
 
-        String relative=containerRoot.toPath().relativize(canonicalExecutable.toPath())
-                .toString().replace(File.separatorChar,'/');
-        String guestExecutable="/container/"+relative;
+        File home=new File(containerRoot,"home");
+        if(!home.isDirectory() && !home.mkdirs())
+            throw new IllegalStateException("Cannot create container HOME directory");
+
         List<PRootLauncher.BindMount> binds=Arrays.asList(
                 new PRootLauncher.BindMount(bundle.wineRoot(),"/wine-rootfs"),
                 new PRootLauncher.BindMount(containerRoot,"/container"));
         List<String> command=PRootLauncher.buildCommand(bundle.proot(),bundle.linuxRoot(),
-                "/container",binds,buildGuestCommand(guestExecutable));
+                "/container",binds,buildGuestCommand(wineArguments));
 
         ProcessBuilder builder=new ProcessBuilder(command).redirectErrorStream(true);
         Map<String,String> env=builder.environment();
@@ -71,5 +93,21 @@ public final class WineProcessSupervisor {
                 "/wine-rootfs/lib/x86_64-linux-gnu:/wine-rootfs/usr/lib/x86_64-linux-gnu"
                 +":/wine-rootfs/usr/lib/wine/x86_64-unix:/wine-rootfs/usr/lib/wine");
         return builder.start();
+    }
+
+    private static File validateContainerExecutable(Context context,ContainerConfig container,
+                                                    File executable) throws Exception {
+        if(container==null) throw new IllegalArgumentException("Container is required");
+        if(executable==null || !executable.isFile()
+                || !executable.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".exe"))
+            throw new IllegalArgumentException("Select a Windows .exe file");
+        File containersRoot=new File(context.getFilesDir(),"containers").getCanonicalFile();
+        File containerRoot=new File(containersRoot,container.id).getCanonicalFile();
+        if(!containerRoot.getParentFile().equals(containersRoot) || !containerRoot.isDirectory())
+            throw new SecurityException("Invalid container directory");
+        File canonical=executable.getCanonicalFile();
+        if(!canonical.toPath().startsWith(containerRoot.toPath()))
+            throw new SecurityException("Game executable must be stored inside this container");
+        return canonical;
     }
 }
