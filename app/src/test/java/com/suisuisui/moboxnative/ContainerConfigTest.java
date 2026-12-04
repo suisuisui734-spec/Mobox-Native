@@ -79,7 +79,8 @@ public class ContainerConfigTest {
 
     @Test public void environmentEditorStoresOnlyChangesToPresetDefaults() {
         String raw = ContainerConfig.environmentEditorText(Box64PresetConfig.PERFORMANCE, "")
-                + "\nBOX64_DYNAREC_FORWARD=128\nDXVK_HUD=fps";
+                .replace("BOX64_DYNAREC_FORWARD=512", "BOX64_DYNAREC_FORWARD=128")
+                + "\nDXVK_HUD=fps";
         String overrides = ContainerConfig.customOverridesFromEnvironmentEditor(
                 raw, Box64PresetConfig.PERFORMANCE);
         assertFalse(overrides.contains("WINEDEBUG=-all"));
