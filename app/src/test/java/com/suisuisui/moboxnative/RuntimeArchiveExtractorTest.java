@@ -5,6 +5,7 @@ import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream;
 import org.junit.Test;
 import java.io.*;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import static org.junit.Assert.*;
 
 public class RuntimeArchiveExtractorTest {
@@ -124,5 +125,20 @@ public class RuntimeArchiveExtractorTest {
             assertFalse(target.exists());
             assertFalse(new File(temp,"root.staging").exists());
         }
+    }
+
+    @Test public void removesStaleStagingBeforeRetryWithoutFollowingLinks() throws Exception {
+        File temp=Files.createTempDirectory("mobox-tar-stale-stage").toFile();
+        Path keep=new File(temp,"keep.txt").toPath();
+        Files.write(keep,"do not delete".getBytes("UTF-8"));
+        Path stale=new File(temp,"root.staging").toPath();
+        Files.createDirectories(stale);
+        Files.createSymbolicLink(stale.resolve("outside"),keep);
+        File target=RuntimeArchiveExtractor.extractTar(
+                tar(temp,"retry.tar","bin/runner","works"),new File(temp,"root"));
+        assertEquals("works",new String(Files.readAllBytes(
+                new File(target,"bin/runner").toPath()),"UTF-8"));
+        assertEquals("do not delete",new String(Files.readAllBytes(keep),"UTF-8"));
+        assertFalse(Files.exists(stale));
     }
 }
