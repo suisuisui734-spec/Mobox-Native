@@ -27,7 +27,7 @@ public class WineProcessSupervisorTest {
         ContainerConfig config = new ContainerConfig("12345678-1234-1234-1234-123456789abc",
                 "Game", "", "auto", 1280, 720)
                 .withBox64Preset(Box64PresetConfig.PERFORMANCE)
-                .withEnvironmentVariables("MESA_EXTENSION_MAX_YEAR=2003\\nBOX64_DYNAREC_BIGBLOCK=1");
+                .withEnvironmentVariables("MESA_EXTENSION_MAX_YEAR=2003\nBOX64_DYNAREC_BIGBLOCK=1");
         java.util.Map<String, String> environment = new java.util.HashMap<>();
         WineProcessSupervisor.applyContainerSettings(environment, config);
         assertEquals("1", environment.get("BOX64_DYNAREC"));
