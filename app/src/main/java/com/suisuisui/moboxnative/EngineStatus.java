@@ -30,7 +30,7 @@ public final class EngineStatus {
         boolean box64=core.ready && ElfBinaryInspector.isAarch64Executable(
                 new File(SystemCoreManager.root(context),"linux-rootfs/usr/local/bin/box64"));
         File wineFile=WineRuntimeManager.wine64(context);
-        boolean wine=wineFile!=null && ElfBinaryInspector.isWineExecutable(wineFile);
+        boolean wine=wineFile!=null && ElfBinaryInspector.isElf64(wineFile,ElfBinaryInspector.EM_X86_64);
         String detail=(bridge?"JNI diagnostics bridge loaded ("+NativeEngine.buildId()+"); ":"JNI bridge unavailable; ")
                 +(core.ready?core.detail+"; ":"System Core unavailable: "+core.detail+"; ")
                 +(proot?"Android ARM64 PRoot ELF valid; ":"Android ARM64 PRoot ELF missing/invalid; ")
