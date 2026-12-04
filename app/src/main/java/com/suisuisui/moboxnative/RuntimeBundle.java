@@ -26,6 +26,8 @@ public final class RuntimeBundle {
     /** APK-packaged Android/Bionic Box64 binary, bind-mounted over /usr/local/bin/box64 inside PRoot. */
     public File box64() { return new File(nativeLibraryDirectory,"libbox64.so"); }
     public File wine64() { return new File(wineRoot(),"usr/lib/wine/wine64"); }
+    /** Wine command alias used for prefix creation, installed beside the Wine launcher. */
+    public File wineboot() { return new File(wineRoot(),"usr/bin/wineboot"); }
 
     public static RuntimeBundle find(Context context) {
         File versions=new File(new File(context.getFilesDir(),"runtimes"),RUNTIME_ID);
