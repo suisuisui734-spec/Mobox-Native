@@ -99,19 +99,29 @@ public final class MainActivity extends Activity {
     private void showContainer(ContainerConfig cfg){
         String details="Name: "+cfg.name+"\nResolution: "+cfg.width+" × "+cfg.height
             +"\nGraphics: "+cfg.graphicsBackend+"\nRuntime: "+(cfg.runtimeId.isEmpty()?"Not assigned":cfg.runtimeId)
-            +"\nPrefix: private directory created; Wine initialization pending.\n\nWindows programs cannot run until Wine and Box64 are integrated.";
-        new AlertDialog.Builder(this).setTitle(cfg.name).setMessage(details)
-            .setNegativeButton("Assign full runtime",(d,w)->worker.execute(()->{
+            +"\nPrefix: "+(cfg.runtimeId.isEmpty()?"Runtime not assigned":"Initialization: "+WinePrefixManager.STATE_PENDING)
+            +"\n\nChoose an action below.";
+        String[] actions={"Assign full runtime","Initialize Wine prefix","Select Windows EXE","Delete container"};
+        new AlertDialog.Builder(this).setTitle(cfg.name).setMessage(details).setItems(actions,(dialog,which)->{
+            if(which==0) worker.execute(()->{
                 try{ContainerManager.assignFullRuntime(this,cfg);
                     runOnUiThread(()->{Toast.makeText(this,"Runtime assigned",Toast.LENGTH_SHORT).show();refreshContainers();});}
                 catch(Exception ex){runOnUiThread(()->Toast.makeText(this,"Runtime assignment unavailable: "+ex.getMessage(),Toast.LENGTH_LONG).show());}
-            }))
-            .setNeutralButton("Delete",(d,w)->new AlertDialog.Builder(this).setTitle("Delete "+cfg.name+"?")
+            });
+            else if(which==1) worker.execute(()->{
+                try{WinePrefixManager.initialize(this,cfg);
+                    runOnUiThread(()->{Toast.makeText(this,"Wine prefix initialized",Toast.LENGTH_LONG).show();refreshContainers();});}
+                catch(Exception ex){runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Wine initialization failed")
+                    .setMessage(ex.getMessage()).setPositiveButton("OK",null).show());}
+            });
+            else if(which==2) selectWindowsGame(cfg);
+            else if(which==3) new AlertDialog.Builder(this).setTitle("Delete "+cfg.name+"?")
                 .setMessage("Container metadata and its private files will be permanently deleted.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Delete",(dd,ww)->worker.execute(()->{
                     try{ContainerManager.delete(this,cfg.id);runOnUiThread(()->{Toast.makeText(this,"Container deleted",Toast.LENGTH_SHORT).show();refreshContainers();});}
                     catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Delete failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}
-                })).show()).setPositiveButton("Select Windows EXE",(d,w)->selectWindowsGame(cfg)).show();
+                })).show();
+        }).setNegativeButton("Close",null).show();
     }
     private void selectWindowsGame(ContainerConfig cfg){
         pendingLaunchContainer=cfg;
@@ -142,7 +152,15 @@ public final class MainActivity extends Activity {
                     byte[] buffer=new byte[65536];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
                     out.getFD().sync();
                 }
-                WindowsGameLauncher.validateLaunch(this,cfg,exe);
+                WindowsGameLauncher.LaunchResult launched=WindowsGameLauncher.launch(this,cfg,exe);
+                runOnUiThread(()->Toast.makeText(this,"Wine process started. Log: "+launched.logFile.getAbsolutePath(),Toast.LENGTH_LONG).show());
+                Thread monitor=new Thread(()->{
+                    try{
+                        int exitCode=launched.process.waitFor();
+                        runOnUiThread(()->Toast.makeText(this,"Windows process ended (exit "+exitCode+"). Log: "+launched.logFile.getAbsolutePath(),Toast.LENGTH_LONG).show());
+                    }catch(InterruptedException interrupted){Thread.currentThread().interrupt();}
+                },"Mobox-Wine-Process-Monitor");
+                monitor.start();
             }catch(Exception ex){
                 runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Windows game launch unavailable")
                     .setMessage(ex.getMessage()).setPositiveButton("OK",null).show());
