@@ -4,48 +4,39 @@ An Android-native application shell for a standalone Mobox-style Windows compati
 
 ## Current status
 
-The app now has a **composite runtime build pipeline** that assembles pinned Android ARM64 PRoot, an Ubuntu Noble ARM64/glibc root filesystem with Box64, and a separate x86_64/glibc Wine 11 WoW64 userspace into one `.tar.zst` package. The app's engine diagnostics recognize only this expected composite layout, rather than accidentally treating unrelated component packages as a complete runtime.
+Mobox-Native is an independent Android ARM64 compatibility-environment project. It is **not yet a finished Windows-game emulator and is not currently equivalent to Winlator**.
 
-This is still an integration milestone, not a finished Windows-game emulator. The composite build must pass, the runtime must be published with verified size/SHA-256 metadata, PRoot must execute from app-private storage on physical Android, and Box64/Wine smoke tests plus Wine prefix initialization and process supervision must be completed before Windows launching can be enabled.
+The Wine 11 + Box64 + Android PRoot runtime is published as release `v0.1.0`. The package is 745,447,674 bytes and its published SHA-256 is `5f368114a033800502fa39ba23f09f450faabcef93f863b6d441721307f14f1f`. The APK build pipeline verifies this digest before producing the bundled variant.
 
-## Available in the current scaffold
+The app now contains a Java process path and a device-side command smoke test that attempts PRoot, Box64 `--version`, and Wine `--version`. **A passing command smoke test still does not mean a game can be displayed or played.** No physical-device result is recorded in this repository.
 
-- Native Android dashboard and online runtime catalog.
-- Runtime package download with HTTPS, declared-size, and SHA-256 validation.
-- ZIP and TAR.ZST extraction with path and archive-entry safety checks.
-- Create, list, inspect, and delete isolated container workspaces.
-- Per-container metadata for resolution, graphics-backend preference, and runtime assignment.
-- Composite runtime layout detection for `mobox-native-full`.
-- Reproducible source-pinned component workflows and a manual composite-runtime assembly workflow.
+## Implemented
 
-**Prefix status:** the manager currently creates an empty prefix workspace only. It does not initialize a Wine prefix until a real Wine initializer is implemented and tested.
+- Android dashboard, app icon, runtime status and container management UI.
+- Online and bundled runtime APK variants; the bundled variant imports and extracts the pinned composite runtime.
+- Runtime download integrity checks, catalog metadata, SHA-256 verification and bounded TAR.ZST/ZIP extraction.
+- Container workspaces and per-container Wine prefix directories.
+- Java PRoot argument-vector construction, Wine prefix initialization code, Windows EXE selection and process supervision code.
+- Structural runtime checks and a command smoke test for PRoot, Box64 and Wine.
+- Source-pinned build workflows for PRoot, Box64/glibc and Wine 11 WoW64.
 
-## Build and runtime pipeline
+## Known blockers before game support
 
-- Build Android PRoot launcher: Android-Bionic ARM64 PRoot.
-- Build Box64 glibc ARM64 userspace package: AArch64 glibc rootfs + Box64 ARM DynaRec.
-- Build Wine 11 WoW64 x86_64 userspace: x86_64 glibc Wine 11.
-- Assemble complete Mobox Native runtime: manually combines the three component artifacts into `mobox-native-full`.
+- **No Android X display/window backend is integrated.** The app cannot yet show a Windows game window.
+- **No complete graphics translation stack is integrated.** Vulkan capability reporting does not mean DXVK, VKD3D-Proton or a Mali-compatible driver works.
+- Audio output, touch/gamepad input mapping, focus/window lifecycle and clean game-session shutdown are incomplete.
+- Wine prefix creation and the PRoot → Box64 → Wine chain still require successful tests on physical ARM64 Android.
+- Mali/Vulkan compatibility, frame pacing, memory use, thermal behavior and real game compatibility have not been measured.
 
-Run the composite workflow from GitHub Actions using **Assemble complete Mobox Native runtime**. It is intentionally manual while the large upstream builds and package layout are validated. The generated Actions artifact is not yet a permanent download URL, so `runtime-catalog.json` remains empty.
+Game launch is deliberately gated in the app while the display backend is absent. The runtime command smoke test is diagnostic only; it must not be presented as a game-compatibility test.
 
-## Architecture
+## Build and artifacts
 
-- `MainActivity.java`: native dashboard, container UI, and runtime manager.
-- `ContainerConfig.java` / `ContainerManager.java`: validated per-container metadata and private storage lifecycle.
-- `RuntimeCatalog.java` / `RuntimeRepository.java`: catalog schema and online metadata.
-- `RuntimeManager.java`: package download, digest verification, and extraction.
-- `RuntimeArchiveExtractor.java`: bounded ZIP/TAR.ZST extraction.
-- `RuntimeBundle.java` / `EngineStatus.java`: composite package layout and ELF readiness checks.
-- `scripts/assemble-runtime-bundle.sh`: validates and assembles the separate component payloads.
+GitHub Actions builds:
+- `onlineDebug`: small app shell; runtime is installed from the verified release/catalog.
+- `bundledDebug`: app plus the pinned Wine 11 runtime payload.
 
-## Remaining gates
-
-- Publish a verified release asset and only then populate the online catalog with exact size and SHA-256.
-- Execute PRoot from the app sandbox on physical ARM64 Android and validate ptrace/SELinux/noexec behavior.
-- Validate Box64 and Wine 11 under the packaged guest rootfs; the current Wine/Box64 package layout is not yet a passing game-launch test.
-- Implement native process supervision, real Wine prefix initialization, container launch UI, and clean shutdown.
-- Validate Mali/Vulkan graphics translation and input before advertising game compatibility.
+The bundled artifact is large because the runtime is approximately 711 MiB. The source repository and release are the authoritative sources for APK and runtime artifact metadata.
 
 ## Security and licensing
 
