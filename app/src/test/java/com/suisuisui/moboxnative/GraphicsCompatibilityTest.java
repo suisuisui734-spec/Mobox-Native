@@ -28,7 +28,7 @@ public class GraphicsCompatibilityTest {
     @Test public void evaluatesDxvkAndVkd3dHostOnlyRequirementMarkers() {
         String probe = "Vulkan physical devices: 1\n"
                 + "GPU[0]: Mali-G57; api=1.3.280; maintenance5_extension=yes; "
-                + "descriptor_indexing=yes; robustness2_extension=yes; push_descriptor_extension=yes";
+                + "descriptor_indexing_api_or_extension=yes; robustness2_extension=yes; push_descriptor_extension=yes";
         assertTrue(GraphicsCompatibility.hasDxvk27HostFloor(probe));
         assertFalse(GraphicsCompatibility.hasDxvk3HostApiFloor(probe));
         assertTrue(GraphicsCompatibility.hasVkd3dHostExtensionMarkers(probe));
@@ -44,7 +44,7 @@ public class GraphicsCompatibilityTest {
     @Test public void rejectsInsufficientOrIncompleteGraphicsRequirementMarkers() {
         String vulkan11 = "Vulkan physical devices: 1\n"
                 + "GPU[0]: Mali-G57; api=1.1.128; maintenance5_extension=no; "
-                + "descriptor_indexing=no; robustness2_extension=no; push_descriptor_extension=no";
+                + "descriptor_indexing_api_or_extension=no; robustness2_extension=no; push_descriptor_extension=no";
         assertFalse(GraphicsCompatibility.hasDxvk27HostFloor(vulkan11));
         assertFalse(GraphicsCompatibility.hasDxvk3HostApiFloor(vulkan11));
         assertFalse(GraphicsCompatibility.hasVkd3dHostExtensionMarkers(vulkan11));
