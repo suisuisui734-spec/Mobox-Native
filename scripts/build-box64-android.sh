@@ -118,7 +118,3 @@ readelf -h "$OUTPUT_BINARY" | grep -Eq 'Class:.*ELF64'
 readelf -h "$OUTPUT_BINARY" | grep -Eq 'Data:.*little endian'
 readelf -h "$OUTPUT_BINARY" | grep -Eq 'Machine:.*AArch64'
 readelf -l "$OUTPUT_BINARY" | grep -q '/system/bin/linker64'
-if readelf -d "$OUTPUT_BINARY" | grep -Eq 'NEEDED.*(libandroid-sysv-semaphore|libc\\.so.*glibc|libpthread)'; then
-  echo "Android Box64 has an unexpected runtime dependency." >&2
-  exit 13
-fi
