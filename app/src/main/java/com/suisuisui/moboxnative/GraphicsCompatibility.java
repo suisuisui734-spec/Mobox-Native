@@ -139,7 +139,7 @@ public final class GraphicsCompatibility {
                     .append("; maintenance5=")
                     .append(firstGpuField(probe, "maintenance5_extension"))
                     .append("; descriptor_indexing=")
-                    .append(firstGpuField(probe, "descriptor_indexing"))
+                    .append(firstGpuField(probe, "descriptor_indexing_api_or_extension"))
                     .append("; robustness2=")
                     .append(firstGpuField(probe, "robustness2_extension"))
                     .append("; push_descriptor=")
