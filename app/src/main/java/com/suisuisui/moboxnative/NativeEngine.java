@@ -16,10 +16,30 @@ public final class NativeEngine {
 
     private NativeEngine() {}
 
+    private static native int nativeCreateUnixServerSocket(String path);
+    private static native int nativeAcceptUnixSocket(int serverFd);
     private static native String nativeBuildId();
     private static native String nativeTargetAbi();
     private static native boolean nativeWindowsLaunchSupported();
     private static native String nativeVulkanSummary();
+
+    public static int createUnixServerSocket(String path) {
+        if (!LOADED || path == null) return -38; // -ENOSYS
+        try {
+            return nativeCreateUnixServerSocket(path);
+        } catch (LinkageError | RuntimeException error) {
+            return -38;
+        }
+    }
+
+    public static int acceptUnixSocket(int serverFd) {
+        if (!LOADED) return -38; // -ENOSYS
+        try {
+            return nativeAcceptUnixSocket(serverFd);
+        } catch (LinkageError | RuntimeException error) {
+            return -38;
+        }
+    }
 
     public static boolean isLoaded() { return LOADED; }
     public static String buildId() { return LOADED ? nativeBuildId() : ""; }
