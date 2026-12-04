@@ -140,6 +140,7 @@ public final class WineProcessSupervisor {
 
         List<PRootLauncher.BindMount> binds=new ArrayList<>(Arrays.asList(
                 new PRootLauncher.BindMount(bundle.wineRoot(),"/wine-rootfs"),
+                new PRootLauncher.BindMount(bundle.box64(),"/usr/local/bin/box64"),
                 new PRootLauncher.BindMount(containerRoot,"/container")));
         if (audio != null) {
             if (audio.directory == null || !audio.directory.isDirectory()
