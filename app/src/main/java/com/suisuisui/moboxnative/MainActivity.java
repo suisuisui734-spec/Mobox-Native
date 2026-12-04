@@ -14,6 +14,7 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ArrayAdapter;
+import android.widget.CheckBox;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -265,7 +266,8 @@ public final class MainActivity extends Activity {
         root.addView(navigationBar, new LinearLayout.LayoutParams(-1, -2));
         navigationBar.addView(navItem("CONTAINERS", 0), new LinearLayout.LayoutParams(0, dp(48), 1f));
         navigationBar.addView(navItem("SHORTCUTS", 1), new LinearLayout.LayoutParams(0, dp(48), 1f));
-        navigationBar.addView(navItem("SETTINGS", 2), new LinearLayout.LayoutParams(0, dp(48), 1f));
+        navigationBar.addView(navItem("INPUT", 2), new LinearLayout.LayoutParams(0, dp(48), 1f));
+        navigationBar.addView(navItem("SETTINGS", 3), new LinearLayout.LayoutParams(0, dp(48), 1f));
 
         setContentView(root);
         showMainPage(0);
@@ -289,14 +291,47 @@ public final class MainActivity extends Activity {
         toolbarBack.setVisibility(View.GONE);
         toolbarAdd.setVisibility(page == 0 ? View.VISIBLE : View.GONE);
         navigationBar.setVisibility(View.VISIBLE);
-        toolbarTitle.setText(page == 0 ? "Containers" : page == 1 ? "Shortcuts" : "Settings");
+        toolbarTitle.setText(page == 0 ? "Containers" : page == 1 ? "Shortcuts" : page == 2 ? "Input Controls" : "Settings");
         navigationBar.removeAllViews();
         navigationBar.addView(navItem("CONTAINERS", 0), new LinearLayout.LayoutParams(0, dp(48), 1f));
         navigationBar.addView(navItem("SHORTCUTS", 1), new LinearLayout.LayoutParams(0, dp(48), 1f));
         navigationBar.addView(navItem("SETTINGS", 2), new LinearLayout.LayoutParams(0, dp(48), 1f));
         if (page == 0) refreshContainers();
         else if (page == 1) renderLibraryPage();
+        else if (page == 2) renderInputPage();
         else renderSettingsPage();
+    }
+
+    private void renderInputPage() {
+        containerArea.removeAllViews();
+        addSectionTitle(containerArea, "Input controls", "Configure touch controls and review connected input support.");
+        android.content.SharedPreferences prefs = getSharedPreferences("mobox.native", MODE_PRIVATE);
+        LinearLayout controls = settingsGroup("Touch controls", "On-screen buttons for games that use keyboard input");
+        CheckBox showControls = new CheckBox(this);
+        showControls.setText("Show on-screen game controls");
+        showControls.setTextColor(TEXT);
+        showControls.setTextSize(13);
+        showControls.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        showControls.setChecked(prefs.getBoolean("show_touch_controls", true));
+        showControls.setOnCheckedChangeListener((button, checked) ->
+                prefs.edit().putBoolean("show_touch_controls", checked).apply());
+        controls.addView(showControls);
+        TextView controlLayout = muted("Current layout: WASD directional pad, E / Q, SPACE, SHIFT, CTRL and TAB. The overlay can also be hidden during a game session.", 11);
+        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
+        layoutParams.topMargin = dp(6);
+        controls.addView(controlLayout, layoutParams);
+        addCard(containerArea, controls, 12);
+
+        LinearLayout external = settingsGroup("External input", "Input devices supported by the game session");
+        addComponentStatus(external, "Physical keyboard", true);
+        addComponentStatus(external, "Mouse and touch pointer", true);
+        addComponentStatus(external, "Android gamepad buttons", true);
+        addComponentStatus(external, "Gamepad analog axes", true);
+        TextView note = muted("Input events are forwarded to the embedded X11 session. Individual games may require their own key or controller configuration.", 10);
+        LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
+        noteParams.topMargin = dp(8);
+        external.addView(note, noteParams);
+        addCard(containerArea, external, 12);
     }
 
     private void renderSettingsPage() {
@@ -702,7 +737,8 @@ public final class MainActivity extends Activity {
                 List<ContainerConfig> list = ContainerManager.list(this);
                 runOnUiThread(() -> {
                     if (currentPage == 1) renderLibraryPage();
-                    else if (currentPage == 2) renderSettingsPage();
+                    else if (currentPage == 2) renderInputPage();
+                    else if (currentPage == 3) renderSettingsPage();
                     else renderContainers(list);
                 });
             } catch (Exception e) {
