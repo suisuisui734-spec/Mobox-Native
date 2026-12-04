@@ -40,8 +40,9 @@ public class WineProcessSupervisorTest {
         List<String> command = WineProcessSupervisor.buildGuestCommand(
                 java.util.Arrays.asList("wineboot", "-u"));
         assertEquals("/usr/local/bin/box64", command.get(0));
-        assertEquals("/wine-rootfs/usr/bin/wineboot", command.get(1));
-        assertEquals("-u", command.get(2));
+        assertEquals("/wine-rootfs/usr/lib/wine/wine64", command.get(1));
+        assertEquals("/wine-rootfs/usr/lib/wine/x86_64-windows/wineboot.exe", command.get(2));
+        assertEquals("-u", command.get(3));
     }
 
     @Test public void normalWineLaunchStillUsesWine64Loader() {
