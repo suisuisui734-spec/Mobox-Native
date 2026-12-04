@@ -233,6 +233,8 @@ public final class WineProcessSupervisor {
         }
         environment.putAll(Box64PresetConfig.environmentFor(container.box64Preset));
         environment.putAll(container.environmentMap());
+        String dllOverrides = GraphicsBackendConfig.wineDllOverrides(container.graphicsBackend);
+        if (!dllOverrides.isEmpty()) environment.put("WINEDLLOVERRIDES", dllOverrides);
     }
 
     private static File validateContainerExecutable(Context context,ContainerConfig container,

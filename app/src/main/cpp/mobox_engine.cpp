@@ -19,7 +19,7 @@
 #endif
 
 namespace {
-constexpr const char* kBuildId = "mobox-native-diagnostics-audio-sockets-2";
+constexpr const char* kBuildId = "mobox-native-diagnostics-audio-sockets-3";
 constexpr bool kWindowsLaunchImplemented = false;
 
 std::string versionString(uint32_t version) {
@@ -38,6 +38,22 @@ const char* deviceTypeName(VkPhysicalDeviceType type) {
         case VK_PHYSICAL_DEVICE_TYPE_CPU: return "cpu";
         default: return "other";
     }
+}
+
+bool hasDeviceExtension(VkPhysicalDevice device,
+                        PFN_vkEnumerateDeviceExtensionProperties enumerateExtensions,
+                        const char* requestedName) {
+    if (enumerateExtensions == nullptr || requestedName == nullptr) return false;
+    uint32_t count = 0;
+    VkResult result = enumerateExtensions(device, nullptr, &count, nullptr);
+    if (result != VK_SUCCESS || count == 0) return false;
+    std::vector<VkExtensionProperties> extensions(count);
+    result = enumerateExtensions(device, nullptr, &count, extensions.data());
+    if (result != VK_SUCCESS) return false;
+    for (const auto& extension : extensions) {
+        if (std::strcmp(extension.extensionName, requestedName) == 0) return true;
+    }
+    return false;
 }
 
 std::string probeVulkan() {
@@ -150,27 +166,24 @@ std::string probeVulkan() {
                         out << "; graphics_queue=" << (graphicsQueue ? "yes" : "no");
                     }
 
-                    bool hasSwapchain = false;
-                    if (enumerateDeviceExtensions != nullptr) {
-                        uint32_t extensionCount = 0;
-                        VkResult extResult = enumerateDeviceExtensions(
-                                devices[index], nullptr, &extensionCount, nullptr);
-                        if (extResult == VK_SUCCESS && extensionCount > 0) {
-                            std::vector<VkExtensionProperties> extensions(extensionCount);
-                            extResult = enumerateDeviceExtensions(
-                                    devices[index], nullptr, &extensionCount, extensions.data());
-                            if (extResult == VK_SUCCESS) {
-                                for (const auto& extension : extensions) {
-                                    if (std::string(extension.extensionName)
-                                            == VK_KHR_SWAPCHAIN_EXTENSION_NAME) {
-                                        hasSwapchain = true;
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    out << "; swapchain_extension=" << (hasSwapchain ? "yes" : "no");
+                    const bool hasSwapchain = hasDeviceExtension(devices[index],
+                            enumerateDeviceExtensions, VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+                    const bool hasMaintenance5 = hasDeviceExtension(devices[index],
+                            enumerateDeviceExtensions, "VK_KHR_maintenance5");
+                    // This reports API promotion/extension visibility only, not the optional
+                    // descriptor-indexing feature bits required by a specific Vulkan application.
+                    const bool hasDescriptorIndexing = properties.apiVersion >= VK_API_VERSION_1_2
+                            || hasDeviceExtension(devices[index], enumerateDeviceExtensions,
+                                    "VK_EXT_descriptor_indexing");
+                    const bool hasRobustness2 = hasDeviceExtension(devices[index],
+                            enumerateDeviceExtensions, "VK_EXT_robustness2");
+                    const bool hasPushDescriptor = hasDeviceExtension(devices[index],
+                            enumerateDeviceExtensions, "VK_KHR_push_descriptor");
+                    out << "; swapchain_extension=" << (hasSwapchain ? "yes" : "no")
+                        << "; maintenance5_extension=" << (hasMaintenance5 ? "yes" : "no")
+                        << "; descriptor_indexing_api_or_extension=" << (hasDescriptorIndexing ? "yes" : "no")
+                        << "; robustness2_extension=" << (hasRobustness2 ? "yes" : "no")
+                        << "; push_descriptor_extension=" << (hasPushDescriptor ? "yes" : "no");
                 }
             }
         }
