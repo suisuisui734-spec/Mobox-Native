@@ -20,7 +20,17 @@ echo "$VKD3D_SHA256  $WORK/download/vkd3d-proton-3.2.tar.zst" | sha256sum --chec
 tar -xzf "$WORK/download/dxvk-2.7.tar.gz" -C "$WORK/dxvk"
 tar --zstd -xf "$WORK/download/vkd3d-proton-3.2.tar.zst" -C "$WORK/vkd3d"
 
-python3 - "$WORK/dxvk" "$WORK/vkd3d" "$WORK/staged" <<'PY'
+mkdir -p "$WORK/upstream-licenses"
+DXVK_LICENSE="$WORK/upstream-licenses/DXVK-LICENSE.txt"
+VKD3D_LICENSE="$WORK/upstream-licenses/VKD3D-PROTON-LICENSE.txt"
+curl --fail --location --retry 4 --retry-all-errors \
+  "https://raw.githubusercontent.com/doitsujin/dxvk/v2.7/LICENSE" -o "$DXVK_LICENSE"
+curl --fail --location --retry 4 --retry-all-errors \
+  "https://raw.githubusercontent.com/HansKristian-Work/vkd3d-proton/v3.2/LICENSE" -o "$VKD3D_LICENSE"
+test "$(git hash-object "$DXVK_LICENSE")" = "35d56c0baa980b10aa25e494a3c944a1e8dd04b7"
+test "$(git hash-object "$VKD3D_LICENSE")" = "4362b49151d7b34ef83b3067a8f9c9f877d72a0e"
+
+python3 - "$WORK/dxvk" "$WORK/vkd3d" "$WORK/staged" "$DXVK_LICENSE" "$VKD3D_LICENSE" <<'PY'
 import hashlib, json, pathlib, shutil, sys, zipfile
 dxvk_root = pathlib.Path(sys.argv[1]).resolve()
 vkd3d_root = pathlib.Path(sys.argv[2]).resolve()
@@ -28,12 +38,6 @@ staged = pathlib.Path(sys.argv[3]).resolve()
 if staged.exists():
     shutil.rmtree(staged)
 staged.mkdir(parents=True)
-
-def find_license(root):
-    for candidate in root.rglob("*"):
-        if candidate.is_file() and candidate.name.lower() in {"license", "license.txt", "copying"}:
-            return candidate
-    raise SystemExit(f"Upstream license file is missing under {root}")
 
 def architecture(path, root):
     parts = [part.lower() for part in path.relative_to(root).parts[:-1]]
@@ -73,8 +77,8 @@ if "vkd3d/x64/d3d12.dll" not in by_path:
 
 licenses = staged / "licenses"
 licenses.mkdir()
-shutil.copyfile(find_license(dxvk_root), licenses / "DXVK-LICENSE.txt")
-shutil.copyfile(find_license(vkd3d_root), licenses / "VKD3D-PROTON-LICENSE.txt")
+shutil.copyfile(pathlib.Path(sys.argv[4]), licenses / "DXVK-LICENSE.txt")
+shutil.copyfile(pathlib.Path(sys.argv[5]), licenses / "VKD3D-PROTON-LICENSE.txt")
 manifest = {
     "schema_version": 1,
     "dxvk": {
