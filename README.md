@@ -18,7 +18,9 @@ The composite runtime is published as release `v0.1.0`:
 - Components: Android ARM64 PRoot, Ubuntu ARM64/glibc guest, Box64 ARM64, Wine 11 WoW64 x86_64.
 - Release: https://github.com/suisuisui734-spec/Mobox-Native/releases/tag/v0.1.0
 
-The APK pipeline verifies the published runtime digest. The existing Wine 11 runtime is reused; ordinary app builds do not rebuild the Wine toolchain.\n\nThe container model accepts only the `auto` graphics profile until a real backend has been integrated; old placeholder values (`turnip`, `virgl`, `system`) migrate to `auto`.
+The APK pipeline verifies the published runtime digest. The existing Wine 11 runtime is reused; ordinary app builds do not rebuild the Wine toolchain. 
+
+The container model accepts only the `auto` graphics profile until a real backend has been integrated; old placeholder values (`turnip`, `virgl`, `system`) migrate to `auto`.
 
 ## Implemented in source
 

@@ -15,7 +15,7 @@ public final class ContainerConfig {
                 || !name.matches("[A-Za-z0-9 _.-]+")) throw new IllegalArgumentException("Invalid container name");
         if (width < 640 || width > 3840 || height < 480 || height > 2160)
             throw new IllegalArgumentException("Resolution outside supported limits");
-        if (!"auto".equals(graphicsBackend))
+        if (graphicsBackend != null && !"auto".equals(graphicsBackend))
             throw new IllegalArgumentException("Only the automatic graphics profile is available until a backend is implemented and validated");
         this.id=id; this.name=name.trim();
         this.runtimeId=runtimeId == null ? "" : runtimeId;
