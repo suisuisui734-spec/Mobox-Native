@@ -93,6 +93,20 @@ public final class RuntimeInstaller {
 
     public static boolean isInstalled(Context context, RuntimeCatalog.PackageEntry entry) {
         File root=new File(new File(new File(new File(context.getFilesDir(),"runtimes"),entry.id),entry.version),"root");
-        return new File(root,".mobox-installed").isFile();
+        if (!new File(root,".mobox-installed").isFile()) return false;
+        if (RuntimeBundle.RUNTIME_ID.equals(entry.id)) {
+            RuntimeBundle bundle=RuntimeBundle.find(context);
+            if (bundle==null) return false;
+            try {
+                return bundle.root().getCanonicalFile().equals(root.getCanonicalFile())
+                        && ElfBinaryInspector.isAarch64Executable(bundle.proot())
+                        && ElfBinaryInspector.isAarch64Executable(bundle.box64())
+                        && ElfBinaryInspector.isWineExecutable(bundle.wine64())
+                        && ElfBinaryInspector.isPeX64Executable(bundle.wineboot());
+            } catch (java.io.IOException ignored) {
+                return false;
+            }
+        }
+        return true;
     }
 }
