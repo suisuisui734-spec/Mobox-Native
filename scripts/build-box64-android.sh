@@ -21,11 +21,13 @@ CC="${TOOLCHAIN}/bin/aarch64-linux-android${ANDROID_API}-clang"
 LLVM_AR="${TOOLCHAIN}/bin/llvm-ar"
 LLVM_RANLIB="${TOOLCHAIN}/bin/llvm-ranlib"
 LLVM_STRIP="${TOOLCHAIN}/bin/llvm-strip"
+LLVM_NM="${TOOLCHAIN}/bin/llvm-nm"
 
 test -x "$CC"
 test -x "$LLVM_AR"
 test -x "$LLVM_RANLIB"
 test -x "$LLVM_STRIP"
+test -x "$LLVM_NM"
 test -f "$BOX64_SOURCE/CMakeLists.txt"
 test "$(git -C "$BOX64_SOURCE" rev-parse HEAD)" = "$BOX64_COMMIT"
 
@@ -80,10 +82,14 @@ if readelf -d "$BINARY" | grep -q 'android-sysv-semaphore'; then
   exit 11
 fi
 
-# Ensure the compatibility implementations were pulled from the static archive.
+# Verify the pinned Android compatibility archive exports every required
+# implementation. The successful Box64 executable link above proves its
+# unresolved semaphore references were satisfied by this archive. Do not
+# require local implementation symbols to remain in the final executable's
+# symbol table: linker visibility/stripping may legitimately hide them.
 for symbol in libandroid_semctl libandroid_semget libandroid_semop libandroid_semtimedop; do
-  if ! readelf -Ws "$BINARY" | grep -q "[[:space:]]${symbol}$"; then
-    echo "Box64 is missing statically linked semaphore symbol: $symbol" >&2
+  if ! "$LLVM_NM" --defined-only "$SUPPORT_LIB_DIR/libandroid-sysv-semaphore.a" | awk '{print $NF}' | grep -Fxq "$symbol"; then
+    echo "Android semaphore archive is missing required symbol: $symbol" >&2
     exit 12
   fi
 done
