@@ -200,3 +200,56 @@ jobs:
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
+
+  publish-wine-runtime:
+    name: Publish verified Wine 11 release and update runtime catalog
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: [assemble]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobox-wine11-runtime-separate
+          path: dist/wine
+      - name: Publish immutable Wine 11 runtime and catalog metadata
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          FILE="dist/wine/mobox-wine11-wow64-x86_64.tar.zst"
+          test -s "$FILE"
+          SIZE="$(stat -c '%s' "$FILE")"
+          SHA="$(sha256sum "$FILE" | awk '{print $1}')"
+          TAG="wine11-v11.0-${GITHUB_SHA:0:7}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$FILE" --clobber
+          else
+            gh release create "$TAG" "$FILE" \
+              --title "Mobox Native Wine 11 WoW64 runtime" \
+              --notes "Wine 11.0 WoW64 x86_64/glibc runtime for Mobox Native. Requires the APK-bundled ARM64 System Core and Box64. Built from the pinned Wine source revision; verify package SHA-256 via runtime-catalog.json." \
+              --prerelease
+          fi
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/mobox-wine11-wow64-x86_64.tar.zst"
+          jq -n --arg url "$URL" --arg sha "$SHA" --argjson size "$SIZE" '{
+            schema_version: 1,
+            runtimes: [{
+              id: "wine11-wow64",
+              version: "11.0",
+              name: "Wine 11 WoW64",
+              abi: "arm64-v8a",
+              url: $url,
+              sha256: $sha,
+              size_bytes: $size,
+              archive_format: "tar.zst"
+            }]
+          }' > runtime-catalog.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add runtime-catalog.json
+          git commit -m "Publish verified Wine 11 runtime catalog"
+          git push origin HEAD:main
