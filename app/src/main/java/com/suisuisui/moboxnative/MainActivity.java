@@ -8,7 +8,6 @@ import android.net.Uri;
 import android.app.AlertDialog;
 import android.app.ProgressDialog;
 import android.os.Bundle;
-import android.os.StatFs;
 import android.graphics.Typeface;
 import android.text.InputType;
 import android.view.Gravity;
@@ -314,9 +313,6 @@ public final class MainActivity extends Activity {
                     }
                 });
             }).show();
-    }
-    private static String formatMegabytes(long bytes){
-        return String.format(java.util.Locale.ROOT,"%.1f",bytes/(1024.0*1024.0));
     }
     @Override protected void onDestroy(){worker.shutdownNow();super.onDestroy();}
 }
