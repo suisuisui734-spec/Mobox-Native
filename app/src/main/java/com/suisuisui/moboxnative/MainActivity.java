@@ -664,7 +664,7 @@ public final class MainActivity extends Activity {
                 engineStatusText.setText(status + "\n" + preflight.detail
                     + "\n" + smokeDetail + "\n" + displayDetail
                     + "\nGraphics: " + graphics.detail
-                    + "\nAudio/input and DirectX translation are not yet integrated.");
+                    + "\nTouch and keyboard forwarding are wired; gamepad, audio routing and DirectX translation still need validation.");
                 engineStatusText.setTextColor(runtimeSmokePassed ? 0xFFFFC47D : 0xFFFF8A80);
             });
         });
