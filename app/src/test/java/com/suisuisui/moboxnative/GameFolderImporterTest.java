@@ -17,7 +17,8 @@ public class GameFolderImporterTest {
     }
 
     @Test public void controlCharactersAreRemovedAndLongNamesAreBounded() {
-        assertEquals("abc", GameFolderImporter.safeName("a\u0000b\u0001c"));
+        String unsafe = "a" + (char) 0 + "b" + (char) 1 + "c";
+        assertEquals("abc", GameFolderImporter.safeName(unsafe));
         assertEquals(180, GameFolderImporter.safeName("x".repeat(250)).length());
     }
 
