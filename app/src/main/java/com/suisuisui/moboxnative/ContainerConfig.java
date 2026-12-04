@@ -3,7 +3,7 @@ package com.suisuisui.moboxnative;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** User-editable container settings; runtime execution is not implemented yet. */
+/** Persisted per-container settings for runtime, graphics preference and display resolution. */
 public final class ContainerConfig {
     public final String id, name, runtimeId, graphicsBackend;
     public final int width, height;
