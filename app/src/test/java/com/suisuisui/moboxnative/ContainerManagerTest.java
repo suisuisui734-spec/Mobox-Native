@@ -26,9 +26,9 @@ public class ContainerManagerTest {
                 WinePrefixManager.getState(ctx,created));
 
         assertTrue(ContainerManager.delete(ctx,created.id));
-        assertTrue(ContainerManager.list(context).isEmpty());
+        assertTrue(ContainerManager.list(ctx).isEmpty());
         try {
-            ContainerManager.open(context,created.id);
+            ContainerManager.open(ctx,created.id);
             fail("Deleted container must not reopen");
         } catch (IllegalArgumentException expected) {
             assertEquals("Container does not exist",expected.getMessage());
