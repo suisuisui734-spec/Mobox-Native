@@ -26,7 +26,7 @@ public final class ContainerManager {
 
     public static synchronized ContainerConfig create(Context c,String name) throws Exception {
         String id=UUID.randomUUID().toString();
-        ContainerConfig cfg=new ContainerConfig(id,name,"","auto",1280,720);
+        ContainerConfig cfg=new ContainerConfig(id,name,RuntimeBundle.find(c)!=null?RuntimeBundle.RUNTIME_ID:"","auto",1280,720);
         File dir=new File(root(c),id);
         if (!dir.mkdir()) throw new IllegalStateException("Cannot create container directory");
         boolean ok=false;
