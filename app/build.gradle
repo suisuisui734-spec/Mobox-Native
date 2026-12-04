@@ -59,6 +59,16 @@ android {
 def embeddedXkbAssets = layout.buildDirectory.dir('generated/moboxEmbeddedXkbAssets').get().asFile
 def prepareEmbeddedXkbAssets = tasks.register('prepareEmbeddedXkbAssets', Sync) {
     from(file('third_party/magicdesk-source/app/src/main/assets/xkeyboard-config-2.48.zip'))
+    from(file('third_party/magicdesk-source/LICENSE')) {
+        into('licenses/magicdesk')
+        rename { 'GPL-3.0.txt' }
+    }
+    from(file('third_party/magicdesk-source/LICENSES/MIT-MagicDesk.txt')) {
+        into('licenses/magicdesk')
+    }
+    from(file('third_party/magicdesk-source/THIRD_PARTY_NOTICES.md')) {
+        into('licenses/magicdesk')
+    }
     into(embeddedXkbAssets)
 }
 android.sourceSets.main.assets.srcDir(embeddedXkbAssets)
