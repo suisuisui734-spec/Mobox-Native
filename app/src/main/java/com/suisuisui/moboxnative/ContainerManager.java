@@ -40,6 +40,14 @@ public final class ContainerManager {
         } finally { if (!ok) deleteTree(dir); }
     }
 
+    /** Reopens a persisted container by its validated identifier. */
+    public static synchronized ContainerConfig open(Context c,String id) throws Exception {
+        if(id==null || !id.matches("[a-f0-9-]{36}"))
+            throw new IllegalArgumentException("Invalid container ID");
+        for(ContainerConfig cfg:list(c)) if(cfg.id.equals(id)) return cfg;
+        throw new IllegalArgumentException("Container does not exist");
+    }
+
     public static synchronized List<ContainerConfig> list(Context c) throws Exception {
         File[] dirs=root(c).listFiles(File::isDirectory);
         List<ContainerConfig> result=new ArrayList<>();
