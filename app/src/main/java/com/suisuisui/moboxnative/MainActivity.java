@@ -71,7 +71,6 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2); bp.topMargin=dp(16); content.addView(status,bp);
         ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.addView(content); setContentView(scroll);
         refreshSystemCore();
-        refreshSystemCore();
         refreshContainers();
         refreshEngineStatus();
     }
