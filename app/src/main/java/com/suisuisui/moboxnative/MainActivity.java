@@ -451,19 +451,65 @@ public final class MainActivity extends Activity {
         input.setHint("Container name");
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         new AlertDialog.Builder(this).setTitle("Create container")
-            .setMessage("A private workspace and empty Wine-prefix directory will be created.")
+            .setMessage("Create an isolated Windows environment with its own Wine prefix and game folder.")
             .setView(input).setNegativeButton("Cancel", null).setPositiveButton("Create", (d, w) -> {
                 String name = input.getText().toString().trim();
+                ProgressDialog progress = new ProgressDialog(this);
+                progress.setTitle("Creating container");
+                progress.setMessage("Preparing the isolated workspace…");
+                progress.setIndeterminate(true);
+                progress.setCancelable(false);
+                progress.setCanceledOnTouchOutside(false);
+                progress.show();
+
                 worker.execute(() -> {
+                    ContainerConfig created = null;
+                    String prefixError = null;
+                    boolean prefixReady = false;
                     try {
-                        ContainerManager.create(this, name);
+                        created = ContainerManager.create(this, name);
+                        if (!created.runtimeId.isEmpty()) {
+                            runOnUiThread(() -> {
+                                if (progress.isShowing())
+                                    progress.setMessage("Initializing Wine 11 prefix…");
+                            });
+                            try {
+                                WinePrefixManager.initialize(this, created);
+                                prefixReady = true;
+                            } catch (Exception error) {
+                                prefixError = error.getMessage() == null
+                                        ? error.getClass().getSimpleName() : error.getMessage();
+                            }
+                        }
+                        final ContainerConfig result = created;
+                        final boolean ready = prefixReady;
+                        final String error = prefixError;
                         runOnUiThread(() -> {
-                            Toast.makeText(this, "Container workspace created", Toast.LENGTH_SHORT).show();
+                            if (progress.isShowing()) progress.dismiss();
+                            if (isFinishing()) return;
+                            if (ready) {
+                                Toast.makeText(this, "Container created and Wine 11 initialized",
+                                        Toast.LENGTH_LONG).show();
+                            } else if (result.runtimeId.isEmpty()) {
+                                Toast.makeText(this, "Container created. Install Wine 11 to initialize its prefix.",
+                                        Toast.LENGTH_LONG).show();
+                            } else {
+                                new AlertDialog.Builder(this).setTitle("Container created")
+                                    .setMessage("The workspace is ready, but Wine prefix initialization failed. "
+                                            + "Open the container and retry initialization.\n\n" + error)
+                                    .setPositiveButton("OK", null).show();
+                            }
                             refreshContainers();
                         });
-                    } catch (Exception e) {
-                        runOnUiThread(() -> Toast.makeText(this, "Create failed: " + e.getMessage(),
-                            Toast.LENGTH_LONG).show());
+                    } catch (Exception error) {
+                        runOnUiThread(() -> {
+                            if (progress.isShowing()) progress.dismiss();
+                            if (!isFinishing()) new AlertDialog.Builder(this)
+                                .setTitle("Container creation failed")
+                                .setMessage(error.getMessage() == null
+                                        ? error.getClass().getSimpleName() : error.getMessage())
+                                .setPositiveButton("OK", null).show();
+                        });
                     }
                 });
             }).show();
