@@ -14,6 +14,7 @@ install -m 0755 "$WORK/proot/bin/proot" "$WORK/core/bin/proot"
 install -m 0644 "$WORK/proot/BUILD-INFO.txt" "$WORK/core/PROOT-BUILD-INFO.txt"
 BOX64="$WORK/core/linux-rootfs/usr/local/bin/box64"
 [[ -x "$BOX64" ]] || { echo "Box64 missing" >&2; exit 3; }
+[[ -e "$WORK/core/linux-rootfs/lib/ld-linux-aarch64.so.1" ]] || { echo "ARM64 glibc loader missing from rootfs" >&2; exit 3; }
 readelf -h "$WORK/core/bin/proot" | grep -Eq 'Machine:.*AArch64'
 readelf -h "$BOX64" | grep -Eq 'Machine:.*AArch64'
 python3 - "$WORK/core/linux-rootfs" <<'PY'
