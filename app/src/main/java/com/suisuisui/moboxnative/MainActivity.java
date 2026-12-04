@@ -168,10 +168,18 @@ public final class MainActivity extends Activity {
     }
     private void openComponentManager(){
         SystemCoreManager.Report core=SystemCoreManager.inspect(this);
-        String details="System Core: "+(core.ready?"Installed and validated":"Not ready")+"\\n"+core.detail
-            +"\\n\\nBox64: "+(core.ready?"Bundled default present":"Unavailable until System Core is installed")
-            +"\\nDXVK / VKD3D / graphics alternatives: no verified downloadable packages are published yet."
-            +"\\n\\nOnly packages with a verified source, ABI, license, size and SHA-256 will be offered.";
+        GraphicsCompatibility.Report graphics=GraphicsCompatibility.inspect(this);
+        boolean wineInstalled=WineRuntimeManager.wine64(this)!=null;
+        String details="SYSTEM CORE (APK)\\n"
+            +"PRoot: "+(core.ready?"Bundled and validated":"Not ready")+"\\n"
+            +"ARM64 glibc RootFS: "+(core.ready?"Bundled and validated":"Not ready")+"\\n"
+            +"Box64: "+(core.ready?"Bundled default and validated":"Not ready")+"\\n\\n"
+            +"WINDOWS RUNTIMES\\nWine 11: "+(wineInstalled?"Installed":"Download separately from Runtime Manager")+"\\n"
+            +"Proton: No verified compatible ARM64 package published yet.\\n\\n"
+            +"GRAPHICS COMPONENTS\\nAndroid Vulkan: "+graphics.detail+"\\n"
+            +"DXVK / VKD3D: No verified downloadable alternatives published yet.\\n\\n"
+            +"System Core: "+core.detail
+            +"\\n\\nOnly components with verified source, ABI, license, layout, size and SHA-256 will be offered.";
         new AlertDialog.Builder(this).setTitle("Component Manager").setMessage(details)
             .setPositiveButton("Open Runtime Manager",(d,w)->openRuntimeManager())
             .setNegativeButton("Close",null).show();
