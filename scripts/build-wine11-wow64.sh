@@ -79,6 +79,30 @@ EOF
 } > "$ROOTFS/usr/share/doc/mobox-native/BUILD-INFO.txt"
 
 chroot "$ROOTFS" /usr/bin/wine --version
+# Normalize only absolute symlinks that resolve inside the Wine guest root.
+# Remove device nodes from /dev; Android PRoot supplies virtual devices at runtime.
+python3 - "$ROOTFS" <<'PY'
+import os,pathlib,stat,sys,shutil
+root=pathlib.Path(sys.argv[1]).resolve()
+dev=root/'dev'
+if dev.is_symlink() or (dev.exists() and not dev.is_dir()): dev.unlink()
+if dev.exists():
+    for child in dev.iterdir():
+        shutil.rmtree(child) if child.is_dir() and not child.is_symlink() else child.unlink()
+dev.mkdir(exist_ok=True)
+for current,dirs,files in os.walk(root,followlinks=False):
+    for name in dirs+files:
+        p=pathlib.Path(current)/name
+        if p.is_symlink():
+            target=os.readlink(p)
+            candidate=pathlib.Path(os.path.normpath(os.fspath(root/target.lstrip('/')))) if target.startswith('/') else os.path.normpath(os.fspath(p.parent/target)))
+            if candidate!=root and root not in candidate.parents: raise SystemExit(f"symlink escapes Wine root: {p} -> {target}")
+            if target.startswith('/'):
+                p.unlink(); p.symlink_to(os.path.relpath(candidate,p.parent))
+        elif not (stat.S_ISDIR(p.lstat().st_mode) or stat.S_ISREG(p.lstat().st_mode)):
+            p.unlink()
+PY
+
 tar --zstd --numeric-owner --owner=0 --group=0 -cf "$OUTPUT" -C "$ROOTFS" .
 sha256sum "$OUTPUT" | tee "$OUTPUT.sha256"
 printf 'Package: %s\n' "$OUTPUT"
