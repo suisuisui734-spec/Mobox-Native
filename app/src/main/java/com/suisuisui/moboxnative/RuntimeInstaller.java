@@ -20,7 +20,7 @@ public final class RuntimeInstaller {
         if (WineRuntimeManager.RUNTIME_ID.equals(entry.id)) {
             File wine=new File(root,"usr/lib/wine/wine64");
             File manifest=new File(root,"mobox-runtime.json");
-            if (!manifest.isFile() || manifest.length()>65536 || !ElfBinaryInspector.isWineExecutable(wine))
+            if (!manifest.isFile() || manifest.length()>65536 || !ElfBinaryInspector.isElf64(wine,ElfBinaryInspector.EM_X86_64))
                 throw new IllegalStateException("Wine runtime layout or ELF validation failed");
             byte[] bytes=new byte[(int)manifest.length()];
             try(FileInputStream in=new FileInputStream(manifest)) {
