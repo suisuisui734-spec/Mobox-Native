@@ -609,6 +609,7 @@ public final class MainActivity extends Activity {
         panel.addView(button("CHANGE DISPLAY RESOLUTION", () -> showResolutionPicker(cfg)));
         panel.addView(button("BOX64 PRESET", () -> showBox64PresetPicker(cfg)));
         panel.addView(button("ENVIRONMENT VARIABLES", () -> showEnvironmentVariablesEditor(cfg)));
+        panel.addView(button("OPEN WINDOWS DESKTOP", () -> launchDesktopMode(cfg)));
         panel.addView(button("LAUNCH INSTALLED GAME", () -> showInstalledGames(cfg)));
 
         panel.addView(button("INITIALIZE WINE PREFIX", () -> worker.execute(() -> {
@@ -879,6 +880,37 @@ public final class MainActivity extends Activity {
         pick.addCategory(Intent.CATEGORY_OPENABLE);
         pick.setType("*/*");
         startActivityForResult(pick, 4102);
+    }
+
+    private void launchDesktopMode(ContainerConfig cfg) {
+        if (isFinishing()) return;
+        worker.execute(() -> {
+            try {
+                ContainerConfig current = ContainerManager.open(this, cfg.id);
+                if (!RuntimeBundle.RUNTIME_ID.equals(current.runtimeId)) {
+                    current = ContainerManager.assignFullRuntime(this, current);
+                }
+                if (RuntimeBundle.find(this) == null) {
+                    throw new IllegalStateException("The verified Wine 11 runtime is not installed.");
+                }
+                if (!WinePrefixManager.STATE_READY.equals(WinePrefixManager.getState(this, current))) {
+                    throw new IllegalStateException("Initialize the Wine prefix first, then open Desktop Mode.");
+                }
+                Intent desktop = new Intent(this, DesktopModeActivity.class);
+                desktop.putExtra(DesktopModeActivity.EXTRA_CONTAINER_ID, current.id);
+                runOnUiThread(() -> {
+                    if (!isFinishing()) startActivity(desktop);
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    if (!isFinishing()) new AlertDialog.Builder(this)
+                            .setTitle("Desktop Mode unavailable")
+                            .setMessage(error.getMessage())
+                            .setPositiveButton("OK", null)
+                            .show();
+                });
+            }
+        });
     }
 
     private void launchGameDisplay(ContainerConfig cfg, String relativePath) {
