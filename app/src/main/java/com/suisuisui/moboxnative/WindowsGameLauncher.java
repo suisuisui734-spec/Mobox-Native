@@ -45,6 +45,12 @@ public final class WindowsGameLauncher {
 
     public static LaunchResult launch(Context context, ContainerConfig container, File executable,
                                       EmbeddedX11Display.DisplayInfo display) throws Exception {
+        return launch(context, container, executable, display, null);
+    }
+
+    static LaunchResult launch(Context context, ContainerConfig container, File executable,
+                               EmbeddedX11Display.DisplayInfo display,
+                               MoboxAudioSession.SessionInfo audio) throws Exception {
         validateLaunch(context,container,executable);
         if (display == null) throw new IllegalStateException("An initialized embedded X11 display is required");
         File containerRoot=new File(new File(context.getFilesDir(),"containers"),container.id);
@@ -52,7 +58,7 @@ public final class WindowsGameLauncher {
         if(!logs.isDirectory() && !logs.mkdirs())
             throw new IllegalStateException("Cannot create container log directory");
         File log=new File(logs,"windows-process-"+System.currentTimeMillis()+".log");
-        Process process=WineProcessSupervisor.start(context,container,executable,log,display);
+        Process process=WineProcessSupervisor.start(context,container,executable,log,display,audio);
         return new LaunchResult(process,log);
     }
 }
