@@ -97,7 +97,11 @@ public final class DesktopModeActivity extends Activity {
                     throw new IllegalStateException("The verified Wine 11 runtime is not installed.");
                 }
                 if (!WinePrefixManager.STATE_READY.equals(WinePrefixManager.getState(this, selected))) {
-                    throw new IllegalStateException("Initialize the Wine prefix before opening Desktop Mode.");
+                    main.post(() -> status.setText("Initializing Wine 11 prefix…"));
+                    WinePrefixManager.initialize(this, selected);
+                }
+                if (!WinePrefixManager.STATE_READY.equals(WinePrefixManager.getState(this, selected))) {
+                    throw new IllegalStateException("Wine prefix initialization did not complete.");
                 }
                 File containerRoot = new File(new File(getFilesDir(), "containers"), selected.id)
                         .getCanonicalFile();
