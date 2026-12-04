@@ -23,7 +23,7 @@ This package is a **Linux userspace + Box64 component only**. It does not contai
 
 ## Current limitations
 
-The catalog remains empty until the standalone Wine 11 runtime package has an immutable public download URL, exact size, digest, source revisions, and redistribution licenses independently verified. The current CI artifact is temporary and must not be treated as a permanent runtime URL. TAR.ZST extraction does not make a Linux userspace runnable: this app still does not execute extracted binaries, initialize Wine prefixes, or launch Windows games. Hard links, device nodes and FIFOs are deliberately rejected.
+The catalog remains empty until a successful manual workflow run on `main` publishes the standalone Wine 11 package as a versioned GitHub Release asset and commits the exact URL, size and SHA-256 to `runtime-catalog.json`. A temporary Actions artifact is never used as a production runtime URL. TAR.ZST extraction does not make a Linux userspace runnable: this app still does not execute extracted binaries, initialize Wine prefixes, or launch Windows games. Hard links, device nodes and FIFOs are deliberately rejected.
 
 ## System Core versus runtime packages
 
