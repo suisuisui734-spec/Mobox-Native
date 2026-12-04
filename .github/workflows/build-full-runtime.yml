@@ -11,6 +11,7 @@ on:
       - 'scripts/build-proot-android.sh'
       - 'scripts/package-box64-rootfs.sh'
       - 'scripts/assemble-runtime-bundle.sh'
+      - 'scripts/assemble-system-core.sh'
   push:
     branches: [main]
     paths:
