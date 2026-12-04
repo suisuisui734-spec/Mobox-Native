@@ -1,52 +1,37 @@
 # Mobox Native
 
-An Android-native application shell for a standalone Mobox-style Windows compatibility environment.
+Mobox Native is a standalone Android ARM64 Windows-compatibility project. The distribution target is **one APK**, not separate Online and Bundle APK variants.
 
-## Current status
+## Single-APK architecture
 
-The app now has a **composite runtime build pipeline** that assembles pinned Android ARM64 PRoot, an Ubuntu Noble ARM64/glibc root filesystem with Box64, and a separate x86_64/glibc Wine 11 WoW64 userspace into one `.tar.zst` package. The app's engine diagnostics recognize only this expected composite layout, rather than accidentally treating unrelated component packages as a complete runtime.
+- **Bundled in the APK:** System Core containing Android-Bionic ARM64 PRoot, an ARM64/glibc Linux userspace and Box64. The first-launch System Initialization extracts and validates this payload in app-private storage.
+- **Downloaded separately:** Wine 11 runtime packages (and Proton only after a compatible, verified build is available).
+- **Component Manager:** built-in defaults are reported separately from downloadable alternatives. A component is never shown as installed until its payload and ABI are verified.
+- **Container Manager:** isolated per-container configuration and Wine-prefix workspace. A prefix is not ready until a real Wine initialization succeeds.
 
-This is still an integration milestone, not a finished Windows-game emulator. The composite build must pass, the runtime must be published with verified size/SHA-256 metadata, PRoot must execute from app-private storage on physical Android, and Box64/Wine smoke tests plus Wine prefix initialization and process supervision must be completed before Windows launching can be enabled.
+The build workflow assembles System Core from pinned PRoot and Box64/rootfs artifacts, embeds it as `app/src/main/assets/system-core.tar.zst`, and builds a single APK. Wine 11 is built as a separate `.tar.zst` package.
 
-## Available in the current scaffold
+## Current implementation status
 
-- Native Android dashboard and online runtime catalog.
-- Runtime package download with HTTPS, declared-size, and SHA-256 validation.
-- ZIP and TAR.ZST extraction with path and archive-entry safety checks.
-- Create, list, inspect, and delete isolated container workspaces.
-- Per-container metadata for resolution, graphics-backend preference, and runtime assignment.
-- Composite runtime layout detection for `mobox-native-full`.
-- Reproducible source-pinned component workflows and a manual composite-runtime assembly workflow.
+Implemented in source:
+- First-launch System Initialization and System Core manifest/ELF validation.
+- Separate Wine runtime discovery and container runtime assignment.
+- Wine 11 runtime archive identity manifest.
+- Runtime download verification and safe ZIP/TAR.ZST extraction.
+- CI pipeline that packages System Core into the one APK and emits Wine 11 separately.
 
-**Prefix status:** the manager currently creates an empty prefix workspace only. It does not initialize a Wine prefix until a real Wine initializer is implemented and tested.
+Not yet verified:
+- The CI pipeline has not yet completed successfully for this branch.
+- The APK artifact has not yet been produced or installed on a physical phone.
+- A permanent Wine 11 release URL, exact package size and SHA-256 have not yet been published in `runtime-catalog.json`; the catalog therefore remains empty.
+- PRoot execution, Box64/Wine smoke tests, real Wine-prefix initialization, process supervision, Vulkan/Mali graphics and Windows game launching remain validation gates.
 
-## Build and runtime pipeline
+**Do not treat an empty prefix workspace or a valid ELF file as proof that Windows games can launch.** The launcher remains fail-closed until the complete execution chain passes physical-device tests.
 
-- Build Android PRoot launcher: Android-Bionic ARM64 PRoot.
-- Build Box64 glibc ARM64 userspace package: AArch64 glibc rootfs + Box64 ARM DynaRec.
-- Build Wine 11 WoW64 x86_64 userspace: x86_64 glibc Wine 11.
-- Assemble complete Mobox Native runtime: manually combines the three component artifacts into `mobox-native-full`.
+## Build
 
-Run the composite workflow from GitHub Actions using **Assemble complete Mobox Native runtime**. It is intentionally manual while the large upstream builds and package layout are validated. The generated Actions artifact is not yet a permanent download URL, so `runtime-catalog.json` remains empty.
-
-## Architecture
-
-- `MainActivity.java`: native dashboard, container UI, and runtime manager.
-- `ContainerConfig.java` / `ContainerManager.java`: validated per-container metadata and private storage lifecycle.
-- `RuntimeCatalog.java` / `RuntimeRepository.java`: catalog schema and online metadata.
-- `RuntimeManager.java`: package download, digest verification, and extraction.
-- `RuntimeArchiveExtractor.java`: bounded ZIP/TAR.ZST extraction.
-- `RuntimeBundle.java` / `EngineStatus.java`: composite package layout and ELF readiness checks.
-- `scripts/assemble-runtime-bundle.sh`: validates and assembles the separate component payloads.
-
-## Remaining gates
-
-- Publish a verified release asset and only then populate the online catalog with exact size and SHA-256.
-- Execute PRoot from the app sandbox on physical ARM64 Android and validate ptrace/SELinux/noexec behavior.
-- Validate Box64 and Wine 11 under the packaged guest rootfs; the current Wine/Box64 package layout is not yet a passing game-launch test.
-- Implement native process supervision, real Wine prefix initialization, container launch UI, and clean shutdown.
-- Validate Mali/Vulkan graphics translation and input before advertising game compatibility.
+The GitHub Actions workflow **Assemble complete Mobox Native runtime** builds the pinned PRoot, Box64/glibc rootfs and Wine 11 components. Its final job packages the System Core into the APK and uploads the standalone Wine 11 package separately.
 
 ## Security and licensing
 
-The runtime manager accepts only catalog entries with HTTPS URLs, bounded package sizes, and pinned SHA-256 digests. Keep the catalog empty until a real package has been sourced, license-audited, and its exact size and digest independently verified. Do not bundle arbitrary executable payloads. Preserve upstream notices and comply with each component's redistribution/source obligations.
+All runtime catalog entries require HTTPS, exact byte size, pinned SHA-256, compatible ABI/layout and audited redistribution licenses. The catalog must remain empty until a real immutable package URL and digest are available. Preserve upstream notices and comply with each component's source and redistribution obligations.
