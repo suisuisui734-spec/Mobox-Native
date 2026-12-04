@@ -111,4 +111,14 @@ install -m 0644 "$SUPPORT_DIR/source/LICENSE" "$SUPPORT_ASSET_DIR/LICENSE"
   readelf -d "$OUTPUT_BINARY" | grep NEEDED || true
 } > "$SUPPORT_ASSET_DIR/BUILD-INFO.txt"
 
-"$OUTPUT_BINARY" --version
+# This is a cross-compiled Android/Bionic executable. The GitHub runner is
+# Linux x86_64, so executing it here would fail with Exec format error.
+# Validate its ELF ABI and dynamic dependencies statically instead.
+readelf -h "$OUTPUT_BINARY" | grep -Eq 'Class:.*ELF64'
+readelf -h "$OUTPUT_BINARY" | grep -Eq 'Data:.*little endian'
+readelf -h "$OUTPUT_BINARY" | grep -Eq 'Machine:.*AArch64'
+readelf -l "$OUTPUT_BINARY" | grep -q '/system/bin/linker64'
+if readelf -d "$OUTPUT_BINARY" | grep -Eq 'NEEDED.*(libandroid-sysv-semaphore|libc\\.so.*glibc|libpthread)'; then
+  echo "Android Box64 has an unexpected runtime dependency." >&2
+  exit 13
+fi
