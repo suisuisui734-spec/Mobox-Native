@@ -31,7 +31,7 @@ for current,dirs,files in os.walk(root,followlinks=False):
         p=pathlib.Path(current)/name
         if p.is_symlink():
             target=os.readlink(p)
-            candidate=pathlib.Path(os.path.normpath(os.fspath(root/target.lstrip('/')))) if target.startswith('/') else os.path.normpath(os.fspath(p.parent/target)))
+            candidate = pathlib.Path(os.path.normpath(os.fspath((root / target.lstrip('/')) if target.startswith('/') else (p.parent / target))))
             if candidate!=root and root not in candidate.parents: raise SystemExit(f"symlink escapes root: {p} -> {target}")
             if target.startswith('/'):
                 p.unlink(); p.symlink_to(os.path.relpath(candidate,p.parent))
