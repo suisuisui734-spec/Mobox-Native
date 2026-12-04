@@ -1,6 +1,9 @@
 package com.suisuisui.moboxnative;
 
 import android.content.Context;
+import org.json.JSONObject;
+import java.io.FileInputStream;
+import java.nio.charset.StandardCharsets;
 import java.io.File;
 
 /**
@@ -16,8 +19,20 @@ public final class RuntimeInstaller {
         if (WineRuntimeManager.RUNTIME_ID.equals(entry.id)) {
             File wine=new File(root,"usr/lib/wine/wine64");
             File manifest=new File(root,"mobox-runtime.json");
-            if (!manifest.isFile() || !ElfBinaryInspector.isWineExecutable(wine))
+            if (!manifest.isFile() || manifest.length()>65536 || !ElfBinaryInspector.isWineExecutable(wine))
                 throw new IllegalStateException("Wine runtime layout or ELF validation failed");
+            byte[] bytes=new byte[(int)manifest.length()];
+            try(FileInputStream in=new FileInputStream(manifest)) {
+                int offset=0,n;
+                while(offset<bytes.length && (n=in.read(bytes,offset,bytes.length-offset))>0) offset+=n;
+                if(offset!=bytes.length) throw new IllegalStateException("Cannot read Wine runtime manifest");
+            }
+            JSONObject metadata=new JSONObject(new String(bytes,StandardCharsets.UTF_8));
+            if(metadata.optInt("schema_version",-1)!=1
+                    || !WineRuntimeManager.RUNTIME_ID.equals(metadata.optString("runtime_id"))
+                    || !entry.version.equals(metadata.optString("runtime_version"))
+                    || !"arm64-v8a".equals(metadata.optString("target_abi")))
+                throw new IllegalStateException("Wine runtime manifest does not match the catalog entry");
         }
         if (RuntimeBundle.RUNTIME_ID.equals(entry.id)) {
             RuntimeBundle bundle=RuntimeBundle.find(context);
