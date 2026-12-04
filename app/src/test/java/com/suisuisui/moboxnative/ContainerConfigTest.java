@@ -32,7 +32,7 @@ public class ContainerConfigTest {
     @Test public void containerSettingsPersistPresetAndEnvironmentVariables() throws Exception {
         ContainerConfig original = new ContainerConfig(ID, "Game", "", "auto", 1280, 720)
                 .withBox64Preset(Box64PresetConfig.STABILITY)
-                .withEnvironmentVariables("MESA_EXTENSION_MAX_YEAR=2003\\nDXVK_HUD=fps");
+                .withEnvironmentVariables("MESA_EXTENSION_MAX_YEAR=2003\nDXVK_HUD=fps");
 
         JSONObject saved = original.toJson();
         assertEquals(2, saved.getInt("schema_version"));
@@ -62,7 +62,7 @@ public class ContainerConfigTest {
 
     @Test public void rejectsMalformedAndDuplicateEnvironmentVariables() {
         for (String raw : new String[]{"MESA_EXTENSION_MAX_YEAR", "1BAD=value",
-                "DXVK_HUD=fps\\nDXVK_HUD=devinfo"}) {
+                "DXVK_HUD=fps\nDXVK_HUD=devinfo"}) {
             try {
                 new ContainerConfig(ID, "Game", "", "auto", 1280, 720)
                         .withEnvironmentVariables(raw);
