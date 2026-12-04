@@ -50,8 +50,12 @@ public final class WineProcessSupervisor {
         File containerRoot=new File(new File(context.getFilesDir(),"containers"),container.id).getCanonicalFile();
         String relative=containerRoot.toPath().relativize(canonicalExecutable.toPath())
                 .toString().replace(File.separatorChar,'/');
+        int separator = relative.lastIndexOf('/');
+        String guestWorkingDirectory = separator < 0
+                ? "/container" : "/container/" + relative.substring(0, separator);
         return startWineCommand(context,container,containerRoot,
-                java.util.Collections.singletonList("/container/"+relative),outputLog,display);
+                java.util.Collections.singletonList("/container/"+relative),outputLog,display,
+                guestWorkingDirectory);
     }
 
     static Process startWineCommand(Context context,ContainerConfig container,
@@ -74,6 +78,14 @@ public final class WineProcessSupervisor {
     private static Process startWineCommand(Context context,ContainerConfig container,File containerRoot,
                                             List<String> wineArguments,File outputLog,
                                             EmbeddedX11Display.DisplayInfo display) throws Exception {
+        return startWineCommand(context, container, containerRoot, wineArguments, outputLog,
+                display, "/container");
+    }
+
+    private static Process startWineCommand(Context context,ContainerConfig container,File containerRoot,
+                                            List<String> wineArguments,File outputLog,
+                                            EmbeddedX11Display.DisplayInfo display,
+                                            String guestWorkingDirectory) throws Exception {
         if(container==null) throw new IllegalArgumentException("Container is required");
         if(!RuntimeBundle.RUNTIME_ID.equals(container.runtimeId))
             throw new IllegalStateException("Container is not assigned to the Wine 11 composite runtime");
@@ -107,8 +119,12 @@ public final class WineProcessSupervisor {
             binds.add(new PRootLauncher.BindMount(display.directory, "/tmp/mobox-x11"));
             binds.add(new PRootLauncher.BindMount(socketDirectory, "/tmp/.X11-unix"));
         }
+        if (guestWorkingDirectory == null || !guestWorkingDirectory.startsWith("/container/")
+                && !"/container".equals(guestWorkingDirectory)) {
+            throw new SecurityException("Guest working directory must stay inside the selected container");
+        }
         List<String> command=PRootLauncher.buildCommand(bundle.proot(),bundle.linuxRoot(),
-                "/container",binds,buildGuestCommand(wineArguments));
+                guestWorkingDirectory,binds,buildGuestCommand(wineArguments));
 
         ProcessBuilder builder=new ProcessBuilder(command).redirectErrorStream(true);
         if(outputLog!=null) builder.redirectOutput(outputLog);
