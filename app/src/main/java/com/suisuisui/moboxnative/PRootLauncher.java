@@ -16,7 +16,7 @@ public final class PRootLauncher {
         public BindMount(File source,String destination) {
             if(source==null) throw new IllegalArgumentException("Bind source is required");
             if(destination==null || !destination.startsWith("/") || destination.indexOf(':')>=0
-                    || destination.indexOf('\\0')>=0 || destination.contains("/../")
+                    || destination.indexOf('\0')>=0 || destination.contains("/../")
                     || destination.endsWith("/.."))
                 throw new IllegalArgumentException("Invalid bind destination");
             this.source=source;
@@ -36,13 +36,13 @@ public final class PRootLauncher {
         if(guestRoot==null || !guestRoot.isDirectory())
             throw new IOException("Linux guest root filesystem is missing");
         if(guestWorkingDirectory==null || !guestWorkingDirectory.startsWith("/")
-                || guestWorkingDirectory.indexOf('\\0')>=0)
+                || guestWorkingDirectory.indexOf('\0')>=0)
             throw new IllegalArgumentException("Guest working directory must be an absolute path");
         if(guestCommand==null || guestCommand.isEmpty())
             throw new IllegalArgumentException("Guest command is empty");
         if(binds==null) throw new IllegalArgumentException("Bind list is required");
         for(String arg:guestCommand)
-            if(arg==null || arg.isEmpty() || arg.indexOf('\\0')>=0)
+            if(arg==null || arg.isEmpty() || arg.indexOf('\0')>=0)
                 throw new IllegalArgumentException("Invalid guest command argument");
 
         File canonicalProot=proot.getCanonicalFile();
