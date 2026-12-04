@@ -41,13 +41,26 @@ public final class GraphicsCompatibility {
         return 0;
     }
 
+    static boolean hasEnumeratedPhysicalDevice(String summary) {
+        if (summary == null) return false;
+        String firstLine = summary.split("\\R", 2)[0].trim();
+        String prefix = "Vulkan physical devices:";
+        if (!firstLine.startsWith(prefix)) return false;
+        String countText = firstLine.substring(prefix.length()).trim();
+        try {
+            return Integer.parseInt(countText) > 0;
+        } catch (NumberFormatException ignored) {
+            return false;
+        }
+    }
+
     public static Report inspect(Context context) {
         PackageManager pm = context.getPackageManager();
         boolean declared = pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL);
         int level = featureVersion(pm, PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL);
         int version = featureVersion(pm, PackageManager.FEATURE_VULKAN_HARDWARE_VERSION);
         String probe = NativeEngine.vulkanSummary();
-        boolean enumerated = probe != null && probe.startsWith("Vulkan physical devices:");
+        boolean enumerated = hasEnumeratedPhysicalDevice(probe);
         HostOpenGlesProbe.Result gles = HostOpenGlesProbe.inspect();
         String vulkanDetail;
         if (enumerated) {
