@@ -156,16 +156,58 @@ jobs:
           ROOT="$GITHUB_WORKSPACE/work/full-runtime/wine-rootfs"
           OUTPUT="$GITHUB_WORKSPACE/dist/components/wine/mobox-wine11-wow64-x86_64.tar.zst"
           mkdir -p "$(dirname "$OUTPUT")"
+          # The source archive can contain hard-linked files. Expanding every
+          # link with tar --hard-dereference duplicates multi-GB runtime data.
+          # Android rejects TAR hard-link records but accepts safe relative symlinks,
+          # so preserve one copy and redirect aliases within the Wine root.
+          python3 - "$ROOT" <<'PY'
+          import os, pathlib, stat, sys
+          root = pathlib.Path(sys.argv[1]).resolve()
+          first_by_inode = {}
+          converted = 0
+          saved_bytes = 0
+          for current, dirs, files in os.walk(root, followlinks=False):
+              for name in sorted(dirs + files):
+                  path = pathlib.Path(current) / name
+                  info = path.lstat()
+                  if not stat.S_ISREG(info.st_mode):
+                      continue
+                  key = (info.st_dev, info.st_ino)
+                  first = first_by_inode.get(key)
+                  if first is None:
+                      first_by_inode[key] = path
+                      continue
+                  path.unlink()
+                  path.symlink_to(os.path.relpath(first, path.parent))
+                  converted += 1
+                  saved_bytes += info.st_size
+          expanded_bytes = sum(
+              path.lstat().st_size
+              for path in root.rglob("*")
+              if stat.S_ISREG(path.lstat().st_mode)
+          )
+          print(f"Converted hard links to relative symlinks: {converted}")
+          print(f"Expanded bytes avoided: {saved_bytes}")
+          print(f"Runtime regular-file expansion: {expanded_bytes} bytes")
+          if expanded_bytes > 8 * 1024**3:
+              raise SystemExit("Wine runtime exceeds Android extractor's 8 GiB expansion limit")
+          PY
           # Do not archive "." or "./..." paths: RuntimeArchiveExtractor rejects
           # dot path components to prevent traversal and ambiguous TAR entries.
           (
             cd "$ROOT"
-            find . -mindepth 1 -printf '%P\0' |
-              tar --null -T - --zstd --hard-dereference --numeric-owner --owner=0 --group=0 -cf "$OUTPUT"
+            find . -mindepth 1 -printf '%P\\0' |
+              tar --null -T - --zstd --numeric-owner --owner=0 --group=0 -cf "$OUTPUT"
           )
           zstd -t "$OUTPUT"
           tar --zstd -tf "$OUTPUT" | grep -Fx 'usr/lib/wine/wine64' >/dev/null
           tar --zstd -tf "$OUTPUT" | grep -Fx 'mobox-runtime.json' >/dev/null
+          PACKAGE_BYTES="$(stat -c '%s' "$OUTPUT")"
+          echo "Standalone Wine 11 download size: $PACKAGE_BYTES bytes"
+          if (( PACKAGE_BYTES > 1024*1024*1024 )); then
+            echo "Wine 11 package exceeds the 1 GiB download budget; refusing to publish." >&2
+            exit 6
+          fi
           sha256sum "$OUTPUT" | tee "$OUTPUT.sha256"
       - uses: actions/upload-artifact@v4
         with:
