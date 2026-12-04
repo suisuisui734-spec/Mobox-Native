@@ -12,7 +12,7 @@ public final class RuntimeCatalog {
             "mobox-native-full","0.1.0","Mobox Native — Wine 11 + Box64 + PRoot",
             "arm64-v8a",
             new URL("https://github.com/suisuisui734-spec/Mobox-Native/releases/download/v0.1.0/mobox-native-full-arm64-wine11.tar.zst"),
-            "5f368114a033800502fa39ba23f09e450faabcef93f863b6d441721307f14f1f",
+            "5f368114a033800502fa39ba23f09f450faabcef93f863b6d441721307f14f1f",
             745447674L,"tar.zst");
     }
 
