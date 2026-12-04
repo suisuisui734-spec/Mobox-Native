@@ -52,7 +52,7 @@ The launcher checks that the packaged runtime files are present and executable b
 
 ## Build
 
-The `.github/workflows/build-full-runtime.yml` pipeline builds pinned Android PRoot, Android/Bionic Box64, the ARM64/glibc guest rootfs and the standalone Wine 11 package input. It stages the host executables under `jniLibs/arm64-v8a`, embeds the System Core asset, runs unit tests and emits **one debug APK artifact**. Wine 11 is published separately as an immutable release asset only after a successful manual workflow run on `main`; its URL, exact size and SHA-256 are then written to `runtime-catalog.json`.
+The `.github/workflows/build-full-runtime.yml` pipeline builds pinned Android PRoot, Android/Bionic Box64, the ARM64/glibc guest rootfs and the standalone Wine 11 package input. It stages the host executables under `jniLibs/arm64-v8a`, embeds the System Core asset, runs unit tests and emits **one debug APK artifact**. After the PR is merged, a successful build on `main` publishes Wine 11 as a separate immutable release asset and writes its URL, exact size and SHA-256 to `runtime-catalog.json`. A manual workflow dispatch on `main` can also run the publisher.
 
 Until that release catalog entry exists, Runtime Manager must show Wine 11 as unavailable. The catalog is intentionally empty by default.
 

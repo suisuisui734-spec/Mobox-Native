@@ -361,7 +361,7 @@ jobs:
 
   publish-wine-runtime:
     name: Publish verified Wine 11 release and update runtime catalog
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     needs: [assemble]
     runs-on: ubuntu-latest
     permissions:
