@@ -12,6 +12,9 @@
 - Embedded X11/hosted graphics source from a recursively pinned GPL-3.0 submodule.
 - Experimental `EmbeddedX11Display` lifecycle: app_process server, same-UID Binder startup handshake, per-session Xauthority cookie, X11 connection, Android `SurfaceView`, and basic touch/keyboard forwarding.
 - Experimental `GameDisplayActivity` starts the X11 session before invoking Wine and binds the display socket/authority path into the PRoot guest.
+- SAF game-folder importer copies nested game data/DLLs into a container with bounded size/entry count and lists discovered `.exe` files.
+- Wine starts with the selected executable's directory as PRoot working directory; relative path traversal is rejected.
+- Embedded X11 screen dimensions follow the container's configured resolution.
 - In-app open-source license notice display.
 
 ## Not yet proven or still missing
