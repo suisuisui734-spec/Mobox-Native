@@ -45,6 +45,25 @@ public class WineProcessSupervisorTest {
                 environment.get("WINEDLLOVERRIDES"));
     }
 
+    @Test public void automaticGraphicsProfilePreservesCustomDllOverrides() {
+        ContainerConfig config = new ContainerConfig("12345678-1234-1234-1234-123456789abc",
+                "Game", "", "auto", 1280, 720)
+                .withEnvironmentVariables("WINEDLLOVERRIDES=d3d11=n");
+        java.util.Map<String, String> environment = new java.util.HashMap<>();
+        WineProcessSupervisor.applyContainerSettings(environment, config);
+        assertEquals("d3d11=n", environment.get("WINEDLLOVERRIDES"));
+    }
+
+    @Test public void wined3dProfileTakesPriorityOverCustomDllOverrides() {
+        ContainerConfig config = new ContainerConfig("12345678-1234-1234-1234-123456789abc",
+                "Game", "", "wined3d", 1280, 720)
+                .withEnvironmentVariables("WINEDLLOVERRIDES=d3d11=n");
+        java.util.Map<String, String> environment = new java.util.HashMap<>();
+        WineProcessSupervisor.applyContainerSettings(environment, config);
+        assertEquals("d3d8,d3d9,d3d10,d3d10core,d3d11,dxgi=b",
+                environment.get("WINEDLLOVERRIDES"));
+    }
+
     @Test public void automaticGraphicsProfileDoesNotForceDllOverrides() {
         ContainerConfig config = new ContainerConfig("12345678-1234-1234-1234-123456789abc",
                 "Game", "", "auto", 1280, 720);
