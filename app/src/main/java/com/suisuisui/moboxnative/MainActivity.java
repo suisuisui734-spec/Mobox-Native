@@ -98,31 +98,54 @@ public final class MainActivity extends Activity {
     }
     private LinearLayout containerArea;
     private void showContainer(ContainerConfig cfg){
-        String details="Name: "+cfg.name+"\nResolution: "+cfg.width+" × "+cfg.height
-            +"\nGraphics: "+cfg.graphicsBackend+"\nRuntime: "+(cfg.runtimeId.isEmpty()?"Not assigned":cfg.runtimeId)
-            +"\nPrefix: "+(cfg.runtimeId.isEmpty()?"Runtime not assigned":"Initialization: "+WinePrefixManager.STATE_PENDING)
-            +"\n\nChoose an action below.";
-        String[] actions={"Assign full runtime","Initialize Wine prefix","Select Windows EXE","Delete container"};
-        new AlertDialog.Builder(this).setTitle(cfg.name).setMessage(details).setItems(actions,(dialog,which)->{
-            if(which==0) worker.execute(()->{
-                try{ContainerManager.assignFullRuntime(this,cfg);
-                    runOnUiThread(()->{Toast.makeText(this,"Runtime assigned",Toast.LENGTH_SHORT).show();refreshContainers();});}
-                catch(Exception ex){runOnUiThread(()->Toast.makeText(this,"Runtime assignment unavailable: "+ex.getMessage(),Toast.LENGTH_LONG).show());}
-            });
-            else if(which==1) worker.execute(()->{
-                try{WinePrefixManager.initialize(this,cfg);
-                    runOnUiThread(()->{Toast.makeText(this,"Wine prefix initialized",Toast.LENGTH_LONG).show();refreshContainers();});}
-                catch(Exception ex){runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Wine initialization failed")
-                    .setMessage(ex.getMessage()).setPositiveButton("OK",null).show());}
-            });
-            else if(which==2) selectWindowsGame(cfg);
-            else if(which==3) new AlertDialog.Builder(this).setTitle("Delete "+cfg.name+"?")
-                .setMessage("Container metadata and its private files will be permanently deleted.")
-                .setNegativeButton("Cancel",null).setPositiveButton("Delete",(dd,ww)->worker.execute(()->{
-                    try{ContainerManager.delete(this,cfg.id);runOnUiThread(()->{Toast.makeText(this,"Container deleted",Toast.LENGTH_SHORT).show();refreshContainers();});}
-                    catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Delete failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}
-                })).show();
-        }).setNegativeButton("Close",null).show();
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(20),dp(8),dp(20),dp(4));
+        TextView details=text("Name: "+cfg.name+"\\nResolution: "+cfg.width+" × "+cfg.height
+            +"\\nGraphics: "+cfg.graphicsBackend+"\\nRuntime: "+(cfg.runtimeId.isEmpty()?"Not assigned":cfg.runtimeId)
+            +"\\nPrefix: "+(cfg.runtimeId.isEmpty()?"Runtime not assigned":"Check prefix status"),15,false);
+        panel.addView(details);
+        TextView hint=text("Choose an action below.",13,false);
+        hint.setAlpha(.75f);
+        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);
+        hp.topMargin=dp(14); hp.bottomMargin=dp(6); panel.addView(hint,hp);
+
+        Button assign=button("ASSIGN FULL RUNTIME",()->worker.execute(()->{
+            try{
+                ContainerManager.assignFullRuntime(this,cfg);
+                runOnUiThread(()->{Toast.makeText(this,"Runtime assigned to "+cfg.name,Toast.LENGTH_SHORT).show();refreshContainers();});
+            }catch(Exception ex){
+                runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Runtime assignment failed")
+                    .setMessage(ex.getMessage()).setPositiveButton("OK",null).show());
+            }
+        }));
+        panel.addView(assign);
+        Button initialize=button("INITIALIZE WINE PREFIX",()->worker.execute(()->{
+            try{
+                WinePrefixManager.initialize(this,cfg);
+                runOnUiThread(()->{Toast.makeText(this,"Wine prefix initialized",Toast.LENGTH_LONG).show();refreshContainers();});
+            }catch(Exception ex){
+                runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Wine initialization failed")
+                    .setMessage(ex.getMessage()).setPositiveButton("OK",null).show());
+            }
+        }));
+        panel.addView(initialize);
+        Button launch=button("SELECT WINDOWS EXE",()->selectWindowsGame(cfg));
+        panel.addView(launch);
+        Button delete=button("DELETE CONTAINER",()->new AlertDialog.Builder(this).setTitle("Delete "+cfg.name+"?")
+            .setMessage("Container metadata and its private files will be permanently deleted.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Delete",(dd,ww)->worker.execute(()->{
+                try{
+                    ContainerManager.delete(this,cfg.id);
+                    runOnUiThread(()->{Toast.makeText(this,"Container deleted",Toast.LENGTH_SHORT).show();refreshContainers();});
+                }catch(Exception ex){
+                    runOnUiThread(()->Toast.makeText(this,"Delete failed: "+ex.getMessage(),Toast.LENGTH_LONG).show());
+                }
+            })).show());
+        panel.addView(delete);
+
+        new AlertDialog.Builder(this).setTitle(cfg.name).setView(panel)
+            .setNegativeButton("CLOSE",null).show();
     }
     private void selectWindowsGame(ContainerConfig cfg){
         pendingLaunchContainer=cfg;
