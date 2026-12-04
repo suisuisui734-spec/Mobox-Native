@@ -37,7 +37,14 @@ public class PRootLauncherTest {
         List<String> args=PRootLauncher.buildCommand(binary,root,"/container",
                 Collections.singletonList(new PRootLauncher.BindMount(mounted,"/wine-rootfs")),
                 Collections.singletonList("/usr/bin/true"));
-        int bind=args.indexOf("-b",args.indexOf("/proc")+1);
+        int proc=args.indexOf("/proc");
+        int bind=-1;
+        for(int i=proc+1;i<args.size();i++) {
+            if("-b".equals(args.get(i))) {
+                bind=i;
+                break;
+            }
+        }
         assertTrue(bind>=0);
         assertEquals(mounted.getCanonicalPath()+":/wine-rootfs",args.get(bind+1));
     }
