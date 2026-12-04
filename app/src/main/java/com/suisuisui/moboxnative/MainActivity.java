@@ -567,23 +567,9 @@ public final class MainActivity extends Activity {
             }
         })));
 
-        panel.addView(button("IMPORT WINDOWS GAME FOLDER", () -> {
-            EngineStatus.Report report = EngineStatus.inspect(this);
-            if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_INTEGRATED) {
-                showLaunchBlockedDialog();
-            } else {
-                selectWindowsGameFolder(cfg);
-            }
-        }));
+        panel.addView(button("IMPORT WINDOWS GAME FOLDER", () -> selectWindowsGameFolder(cfg)));
 
-        panel.addView(button("SELECT A SINGLE WINDOWS EXE", () -> {
-            EngineStatus.Report report = EngineStatus.inspect(this);
-            if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_INTEGRATED) {
-                showLaunchBlockedDialog();
-            } else {
-                selectWindowsGame(cfg);
-            }
-        }));
+        panel.addView(button("SELECT A SINGLE WINDOWS EXE", () -> selectWindowsGame(cfg)));
 
         panel.addView(button("DELETE CONTAINER", () -> new AlertDialog.Builder(this)
             .setTitle("Delete " + cfg.name + "?")
@@ -606,11 +592,6 @@ public final class MainActivity extends Activity {
     }
 
     private void openGameLibrary() {
-        EngineStatus.Report report = EngineStatus.inspect(this);
-        if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_INTEGRATED) {
-            showLaunchBlockedDialog();
-            return;
-        }
         worker.execute(() -> {
             try {
                 List<ContainerConfig> list = ContainerManager.list(this);
