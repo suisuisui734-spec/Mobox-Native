@@ -43,6 +43,9 @@ public final class MainActivity extends Activity {
     private ContainerConfig pendingLaunchContainer;
     private TextView engineStatusText;
     private TextView runtimeStatusText;
+    private volatile boolean runtimeSmokePassed = false;
+    // A game display backend must exist before GUI launches can be enabled.
+    private static final boolean GAME_DISPLAY_BACKEND_IMPLEMENTED = false;
 
     private int dp(float v) {
         return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
@@ -227,7 +230,7 @@ public final class MainActivity extends Activity {
         libraryTop.addView(experimental);
         library.addView(libraryTop);
         TextView libraryDesc = muted(
-            "Choose a container and add a Windows .exe. Launching stays locked until the engine passes its readiness checks.",
+            "Prepare a container and Wine prefix. Game launch stays locked until runtime, display, graphics, input and audio are validated.",
             12);
         libraryDesc.setLineSpacing(dp(2), 1f);
         LinearLayout.LayoutParams libraryDescParams = new LinearLayout.LayoutParams(-1, -2);
@@ -305,7 +308,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams engineParams = new LinearLayout.LayoutParams(-1, -2);
         engineParams.topMargin = dp(8);
         engine.addView(engineStatusText, engineParams);
-        Button diagnostics = button("REFRESH ENGINE STATUS", this::refreshEngineStatus);
+        Button diagnostics = button("RUN RUNTIME SELF-TEST", this::refreshEngineStatus);
         diagnostics.setBackground(shape(SURFACE_ALT, 14));
         LinearLayout.LayoutParams diagnosticsParams = new LinearLayout.LayoutParams(-1, -2);
         diagnosticsParams.topMargin = dp(12);
@@ -522,9 +525,12 @@ public final class MainActivity extends Activity {
 
         panel.addView(button("SELECT WINDOWS EXE", () -> {
             EngineStatus.Report report = EngineStatus.inspect(this);
-            if (!report.ready()) {
-                new AlertDialog.Builder(this).setTitle("Game launch prerequisites missing")
-                    .setMessage(report.detail).setPositiveButton("OK", null).show();
+            if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_IMPLEMENTED) {
+                String reason = report.detail
+                    + "\nRuntime command self-test: " + (runtimeSmokePassed ? "passed" : "not passed")
+                    + "\nGame display backend: " + (GAME_DISPLAY_BACKEND_IMPLEMENTED ? "integrated" : "not integrated");
+                new AlertDialog.Builder(this).setTitle("Windows game launch is not ready")
+                    .setMessage(reason).setPositiveButton("OK", null).show();
             } else {
                 selectWindowsGame(cfg);
             }
@@ -552,10 +558,13 @@ public final class MainActivity extends Activity {
 
     private void openGameLibrary() {
         EngineStatus.Report report = EngineStatus.inspect(this);
-        if (!report.ready()) {
-            new AlertDialog.Builder(this).setTitle("Game launch prerequisites missing")
-                .setMessage("The game library is visible, but runtime launch prerequisites must pass before a launch attempt.\n\n"
-                    + report.detail)
+        if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_IMPLEMENTED) {
+            new AlertDialog.Builder(this).setTitle("Windows game launch is not ready")
+                .setMessage("Runtime execution, Android game display, graphics translation, input and audio must be validated first.\n\n"
+                    + report.detail + "\nRuntime command self-test: "
+                    + (runtimeSmokePassed ? "passed" : "not passed")
+                    + "\nGame display backend: "
+                    + (GAME_DISPLAY_BACKEND_IMPLEMENTED ? "integrated" : "not integrated"))
                 .setPositiveButton("OK", null).show();
             return;
         }
@@ -645,13 +654,26 @@ public final class MainActivity extends Activity {
 
     private void refreshEngineStatus() {
         worker.execute(() -> {
-            EngineStatus.Report report = EngineStatus.inspect(this);
+            EngineStatus.Report preflight = EngineStatus.inspect(this);
+            RuntimeSmokeTest.Report smoke = preflight.ready() ? RuntimeSmokeTest.run(this) : null;
             GraphicsCompatibility.Report graphics = GraphicsCompatibility.inspect(this);
+            runtimeSmokePassed = smoke != null && smoke.passed;
+            String smokeDetail = smoke == null
+                ? "Runtime command self-test not run: structural prerequisites are missing."
+                : smoke.detail;
+            String displayDetail = GAME_DISPLAY_BACKEND_IMPLEMENTED
+                ? "Game display backend is integrated; physical-device validation is still required."
+                : "Game display backend is not integrated: no Android X server/window surface is connected.";
             runOnUiThread(() -> {
                 if (isFinishing() || engineStatusText == null) return;
-                engineStatusText.setText((report.ready() ? "LAUNCH PREFLIGHT PASSED" : "ENGINE NOT READY")
-                    + "\n" + report.detail + "\nGraphics: " + graphics.detail);
-                engineStatusText.setTextColor(report.ready() ? 0xFF79D6A1 : 0xFFFFC47D);
+                String status = runtimeSmokePassed
+                    ? "RUNTIME COMMAND SELF-TEST PASSED — GAME ENGINE INCOMPLETE"
+                    : "RUNTIME COMMAND SELF-TEST FAILED / NOT RUN";
+                engineStatusText.setText(status + "\n" + preflight.detail
+                    + "\n" + smokeDetail + "\n" + displayDetail
+                    + "\nGraphics: " + graphics.detail
+                    + "\nAudio/input and DirectX translation are not yet integrated.");
+                engineStatusText.setTextColor(runtimeSmokePassed ? 0xFFFFC47D : 0xFFFF8A80);
             });
         });
     }
