@@ -6,7 +6,7 @@ Mobox-Native is an Android ARM64 application shell for a self-contained Linux us
 
 ## Chosen execution model
 
-The target is a glibc-based AArch64 Linux userspace stored inside app-private runtime storage. Android does not grant ordinary apps permission to call `chroot`, so the intended unprivileged launch path is an Android-Bionic PRoot executable supervising the Linux guest through ptrace.
+The target distribution is one APK with an embedded System Core. On first launch, the app extracts the APK-bundled Android-Bionic PRoot and ARM64/glibc Linux userspace with Box64 into app-private storage. Wine 11 remains a separately downloaded runtime package. Android does not grant ordinary apps permission to call `chroot`, so the intended unprivileged launch path is an Android-Bionic PRoot executable supervising the Linux guest through ptrace.
 
 1. Android UI and lifecycle remain Java/Kotlin on `arm64-v8a`.
 2. An Android-Bionic PRoot binary provides the rootless guest filesystem view. Its source is pinned to the Termux-maintained PRoot project; it is a standalone native component, not a requirement to install the Termux application.
