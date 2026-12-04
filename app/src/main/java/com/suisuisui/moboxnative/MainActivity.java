@@ -568,7 +568,7 @@ public final class MainActivity extends Activity {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(16), dp(8), dp(16), dp(4));
         TextView details = text("Name: " + cfg.name + "\nResolution: " + cfg.width + " × " + cfg.height
-            + "\nGraphics profile: " + cfg.graphicsBackend + " (automatic)"
+            + "\nGraphics renderer: " + ("software".equals(cfg.graphicsBackend) ? "Software fallback" : "Automatic (Vulkan when available)")
             + "\nBox64 preset: " + cfg.box64Preset
             + "\nCustom variables: " + cfg.environmentMap().size()
             + "\nRuntime: " + ((cfg.runtimeId == null || cfg.runtimeId.isEmpty())
@@ -595,6 +595,7 @@ public final class MainActivity extends Activity {
             }
         })));
 
+        panel.addView(button("GRAPHICS RENDERER", () -> showGraphicsRendererPicker(cfg)));
         panel.addView(button("CHANGE DISPLAY RESOLUTION", () -> showResolutionPicker(cfg)));
         panel.addView(button("BOX64 PRESET", () -> showBox64PresetPicker(cfg)));
         panel.addView(button("ENVIRONMENT VARIABLES", () -> showEnvironmentVariablesEditor(cfg)));
@@ -660,6 +661,39 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> Toast.makeText(this, ex.getMessage(), Toast.LENGTH_LONG).show());
             }
         });
+    }
+
+
+    private void showGraphicsRendererPicker(ContainerConfig cfg) {
+        String[] labels = {
+            "Automatic — use Android Vulkan when available, otherwise software",
+            "Software — compatibility fallback; may be slower"
+        };
+        int selected = "software".equals(cfg.graphicsBackend) ? 1 : 0;
+        new AlertDialog.Builder(this)
+            .setTitle("Container graphics renderer")
+            .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                dialog.dismiss();
+                String renderer = which == 1 ? "software" : "auto";
+                worker.execute(() -> {
+                    try {
+                        ContainerConfig current = ContainerManager.open(this, cfg.id);
+                        ContainerManager.update(this, current.withGraphicsBackend(renderer));
+                        runOnUiThread(() -> {
+                            Toast.makeText(this, "Graphics renderer saved. Restart the game session to apply.",
+                                    Toast.LENGTH_LONG).show();
+                            refreshContainers();
+                        });
+                    } catch (Exception error) {
+                        runOnUiThread(() -> new AlertDialog.Builder(this)
+                            .setTitle("Graphics renderer update failed")
+                            .setMessage(error.getMessage())
+                            .setPositiveButton("OK", null).show());
+                    }
+                });
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
     }
 
     private void showResolutionPicker(ContainerConfig cfg) {

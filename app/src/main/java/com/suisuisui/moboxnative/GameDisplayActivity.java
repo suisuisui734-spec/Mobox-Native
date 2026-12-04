@@ -139,7 +139,7 @@ public final class GameDisplayActivity extends Activity {
                         status.setText("X11 server exited (" + exitCode + "). Log: " + logPath);
                     }
                 }
-            }, logs, selected.width, selected.height);
+            }, logs, selected.width, selected.height, selected.graphicsBackend);
             display.start();
             status.setText("Starting embedded X11 display…");
         } catch (Exception error) {
