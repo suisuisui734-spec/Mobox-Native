@@ -575,14 +575,24 @@ public final class MainActivity extends Activity {
             }
         })));
 
-        panel.addView(button("SELECT WINDOWS EXE", () -> {
+        panel.addView(button("IMPORT WINDOWS GAME FOLDER", () -> {
             EngineStatus.Report report = EngineStatus.inspect(this);
             if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_IMPLEMENTED) {
                 String reason = report.detail
                     + "\nRuntime command self-test: " + (runtimeSmokePassed ? "passed" : "not passed")
                     + "\nGame display backend: " + (GAME_DISPLAY_BACKEND_IMPLEMENTED ? "integrated" : "not integrated");
-                new AlertDialog.Builder(this).setTitle("Windows game launch is not ready")
+                new AlertDialog.Builder(this).setTitle("Experimental game session is not ready")
                     .setMessage(reason).setPositiveButton("OK", null).show();
+            } else {
+                selectWindowsGameFolder(cfg);
+            }
+        }));
+
+        panel.addView(button("SELECT A SINGLE WINDOWS EXE", () -> {
+            EngineStatus.Report report = EngineStatus.inspect(this);
+            if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_IMPLEMENTED) {
+                new AlertDialog.Builder(this).setTitle("Experimental game session is not ready")
+                    .setMessage(report.detail).setPositiveButton("OK", null).show();
             } else {
                 selectWindowsGame(cfg);
             }
@@ -634,13 +644,20 @@ public final class MainActivity extends Activity {
                     String[] names = new String[list.size()];
                     for (int i = 0; i < list.size(); i++) names[i] = list.get(i).name;
                     new AlertDialog.Builder(this).setTitle("Choose a container")
-                        .setItems(names, (d, which) -> selectWindowsGame(list.get(which)))
+                        .setItems(names, (d, which) -> selectWindowsGameFolder(list.get(which)))
                         .setNegativeButton("CANCEL", null).show();
                 });
             } catch (Exception ex) {
                 runOnUiThread(() -> Toast.makeText(this, ex.getMessage(), Toast.LENGTH_LONG).show());
             }
         });
+    }
+
+    private void selectWindowsGameFolder(ContainerConfig cfg) {
+        pendingLaunchContainer = cfg;
+        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(pick, 4103);
     }
 
     private void selectWindowsGame(ContainerConfig cfg) {
@@ -651,13 +668,62 @@ public final class MainActivity extends Activity {
         startActivityForResult(pick, 4102);
     }
 
+    private void launchGameDisplay(ContainerConfig cfg, String relativePath) {
+        if (isFinishing() || relativePath == null) return;
+        Intent gameDisplay = new Intent(this, GameDisplayActivity.class);
+        gameDisplay.putExtra(GameDisplayActivity.EXTRA_CONTAINER_ID, cfg.id);
+        gameDisplay.putExtra(GameDisplayActivity.EXTRA_GAME_PATH, relativePath);
+        startActivity(gameDisplay);
+    }
+
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != 4102 || resultCode != RESULT_OK || data == null
-            || data.getData() == null || pendingLaunchContainer == null) return;
+        if (requestCode != 4102 && requestCode != 4103) return;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null
+                || pendingLaunchContainer == null) {
+            pendingLaunchContainer = null;
+            return;
+        }
         ContainerConfig cfg = pendingLaunchContainer;
         pendingLaunchContainer = null;
         Uri uri = data.getData();
+
+        if (requestCode == 4103) {
+            ProgressDialog progress = new ProgressDialog(this);
+            progress.setTitle("Importing game folder");
+            progress.setMessage("Copying game files into this container…");
+            progress.setIndeterminate(true);
+            progress.setCancelable(false);
+            progress.show();
+            worker.execute(() -> {
+                try {
+                    File containerRoot = new File(new File(getFilesDir(), "containers"), cfg.id);
+                    GameFolderImporter.Result result = GameFolderImporter.importTree(this, uri, containerRoot);
+                    runOnUiThread(() -> {
+                        if (progress.isShowing()) progress.dismiss();
+                        if (isFinishing()) return;
+                        Toast.makeText(this,
+                            "Imported " + result.entriesCopied + " items (" + formatMegabytes(result.bytesCopied) + " MB)",
+                            Toast.LENGTH_LONG).show();
+                        String[] choices = new String[result.executablePaths.size()];
+                        for (int i = 0; i < choices.length; i++) choices[i] = result.executablePaths.get(i);
+                        new AlertDialog.Builder(this).setTitle("Choose the game's Windows executable")
+                            .setItems(choices, (dialog, which) ->
+                                launchGameDisplay(cfg, result.executablePaths.get(which)))
+                            .setNegativeButton("Cancel", null).show();
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        if (progress.isShowing()) progress.dismiss();
+                        if (!isFinishing()) new AlertDialog.Builder(this).setTitle("Game folder import failed")
+                            .setMessage(error.getMessage() == null ? "Unknown import error" : error.getMessage())
+                            .setPositiveButton("OK", null).show();
+                    });
+                }
+            });
+            return;
+        }
+
         worker.execute(() -> {
             try {
                 String displayName = null;
@@ -681,17 +747,10 @@ public final class MainActivity extends Activity {
                     while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
                     out.getFD().sync();
                 }
-
-                runOnUiThread(() -> {
-                    if (isFinishing()) return;
-                    Intent gameDisplay = new Intent(this, GameDisplayActivity.class);
-                    gameDisplay.putExtra(GameDisplayActivity.EXTRA_CONTAINER_ID, cfg.id);
-                    gameDisplay.putExtra(GameDisplayActivity.EXTRA_GAME_PATH, "games/selected-game.exe");
-                    startActivity(gameDisplay);
-                });
-            } catch (Exception ex) {
-                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Windows game launch unavailable")
-                    .setMessage(ex.getMessage()).setPositiveButton("OK", null).show());
+                runOnUiThread(() -> launchGameDisplay(cfg, "games/selected-game.exe"));
+            } catch (Exception error) {
+                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Windows EXE import failed")
+                    .setMessage(error.getMessage()).setPositiveButton("OK", null).show());
             }
         });
     }
