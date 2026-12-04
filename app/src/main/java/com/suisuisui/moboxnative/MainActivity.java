@@ -295,7 +295,8 @@ public final class MainActivity extends Activity {
         navigationBar.removeAllViews();
         navigationBar.addView(navItem("CONTAINERS", 0), new LinearLayout.LayoutParams(0, dp(48), 1f));
         navigationBar.addView(navItem("SHORTCUTS", 1), new LinearLayout.LayoutParams(0, dp(48), 1f));
-        navigationBar.addView(navItem("SETTINGS", 2), new LinearLayout.LayoutParams(0, dp(48), 1f));
+        navigationBar.addView(navItem("INPUT", 2), new LinearLayout.LayoutParams(0, dp(48), 1f));
+        navigationBar.addView(navItem("SETTINGS", 3), new LinearLayout.LayoutParams(0, dp(48), 1f));
         if (page == 0) refreshContainers();
         else if (page == 1) renderLibraryPage();
         else if (page == 2) renderInputPage();
