@@ -67,7 +67,6 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.addView(content); setContentView(scroll);
         refreshContainers();
         refreshEngineStatus();
-    }
         if(BuildConfig.BUNDLED_RUNTIME) installBundledRuntimeOnFirstLaunch();
     }
     private void installBundledRuntimeOnFirstLaunch(){
