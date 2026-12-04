@@ -33,7 +33,7 @@ public class GraphicsBackendConfigTest {
     }
 
     @Test public void dxvkUsesNativeD3d9ToD3d11Dlls() {
-        assertEquals("d3d9,d3d10core,d3d11,dxgi=n,b",
+        assertEquals("d3d8,d3d9,d3d10core,d3d11,dxgi=n,b",
                 GraphicsBackendConfig.wineDllOverrides(GraphicsBackendConfig.DXVK));
         assertTrue(GraphicsBackendConfig.usesDxvk(GraphicsBackendConfig.DXVK));
         assertFalse(GraphicsBackendConfig.usesVkd3d(GraphicsBackendConfig.DXVK));
@@ -47,7 +47,7 @@ public class GraphicsBackendConfigTest {
     }
 
     @Test public void combinedBackendEnablesBothDllFamilies() {
-        assertEquals("d3d9,d3d10core,d3d11,dxgi,d3d12,d3d12core=n,b",
+        assertEquals("d3d8,d3d9,d3d10core,d3d11,dxgi,d3d12,d3d12core=n,b",
                 GraphicsBackendConfig.wineDllOverrides(GraphicsBackendConfig.DXVK_VKD3D));
         assertTrue(GraphicsBackendConfig.usesDxvk(GraphicsBackendConfig.DXVK_VKD3D));
         assertTrue(GraphicsBackendConfig.usesVkd3d(GraphicsBackendConfig.DXVK_VKD3D));

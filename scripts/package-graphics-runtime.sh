@@ -69,11 +69,15 @@ collect(dxvk_root, "dxvk")
 collect(vkd3d_root, "vkd3d")
 by_path = {item["path"] for item in files}
 for arch in ("x64", "x32"):
-    for dll in ("d3d9.dll", "d3d11.dll", "dxgi.dll"):
+    for dll in ("d3d9.dll", "d3d10core.dll", "d3d11.dll", "dxgi.dll"):
         if f"dxvk/{arch}/{dll}" not in by_path:
             raise SystemExit(f"DXVK package is missing {arch}/{dll}")
-if "vkd3d/x64/d3d12.dll" not in by_path:
-    raise SystemExit("VKD3D-Proton package is missing x64/d3d12.dll")
+if "dxvk/x32/d3d8.dll" not in by_path:
+    raise SystemExit("DXVK package is missing x32/d3d8.dll")
+for arch in ("x64", "x32"):
+    for dll in ("d3d12.dll", "d3d12core.dll"):
+        if f"vkd3d/{arch}/{dll}" not in by_path:
+            raise SystemExit(f"VKD3D-Proton package is missing {arch}/{dll}")
 
 licenses = staged / "licenses"
 licenses.mkdir()

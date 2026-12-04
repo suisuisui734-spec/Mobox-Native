@@ -82,11 +82,11 @@ public final class GraphicsBackendConfig {
         if (WINE_D3D.equals(backend))
             return "d3d8,d3d9,d3d10,d3d10core,d3d11,d3d12,d3d12core,dxgi=b";
         if (DXVK.equals(backend))
-            return "d3d9,d3d10core,d3d11,dxgi=n,b";
+            return "d3d8,d3d9,d3d10core,d3d11,dxgi=n,b";
         if (VKD3D.equals(backend))
             return "d3d12,d3d12core=n,b";
         if (DXVK_VKD3D.equals(backend))
-            return "d3d9,d3d10core,d3d11,dxgi,d3d12,d3d12core=n,b";
+            return "d3d8,d3d9,d3d10core,d3d11,dxgi,d3d12,d3d12core=n,b";
         return "";
     }
 
