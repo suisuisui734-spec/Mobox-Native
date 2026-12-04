@@ -85,6 +85,11 @@ public final class GameDisplayActivity extends Activity {
         worker.execute(() -> {
             try {
                 ContainerConfig selected = ContainerManager.open(this, containerId);
+                // Older app builds could leave a non-empty but incompatible runtime ID.
+                // Re-link the container to the installed, verified composite Wine 11 runtime.
+                if (!RuntimeBundle.RUNTIME_ID.equals(selected.runtimeId)) {
+                    selected = ContainerManager.assignFullRuntime(this, selected);
+                }
                 File rootDirectory = new File(new File(getFilesDir(), "containers"), selected.id)
                         .getCanonicalFile();
                 File selectedGame = new File(rootDirectory, relativePath).getCanonicalFile();
