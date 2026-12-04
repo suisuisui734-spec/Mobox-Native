@@ -43,6 +43,7 @@ public final class GameDisplayActivity extends Activity {
     private EmbeddedX11Display display;
     private final Object processLock = new Object();
     private volatile Process gameProcess;
+    private volatile MoboxAudioSession audioSession;
     private File gameLog;
     private ContainerConfig container;
     private File executable;
@@ -151,8 +152,22 @@ public final class GameDisplayActivity extends Activity {
         launchStarted = true;
         worker.execute(() -> {
             try {
+                MoboxAudioSession audio = null;
+                try {
+                    audio = MoboxAudioSession.start(this);
+                    audioSession = audio;
+                    main.post(() -> {
+                        if (!closing) status.setText("PipeWire/AAudio session ready. Starting Wine 11…");
+                    });
+                } catch (Exception audioError) {
+                    main.post(() -> {
+                        if (!closing) status.setText("Audio unavailable; continuing without audio. "
+                                + useful(audioError));
+                    });
+                }
                 WindowsGameLauncher.LaunchResult result =
-                        WindowsGameLauncher.launch(this, container, executable, info);
+                        WindowsGameLauncher.launch(this, container, executable, info,
+                                audio == null ? null : audio.sessionInfo());
                 synchronized (processLock) {
                     if (closing) {
                         ProcessTreeTerminator.terminate(result.process, 1000L);
@@ -166,6 +181,7 @@ public final class GameDisplayActivity extends Activity {
                             + gameLog.getAbsolutePath());
                 });
                 int exit = result.process.waitFor();
+                closeAudioSession();
                 main.post(() -> {
                     if (!closing) status.setText("Windows process ended (exit " + exit + ").\nLog: "
                             + result.logFile.getAbsolutePath());
@@ -173,6 +189,7 @@ public final class GameDisplayActivity extends Activity {
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
             } catch (Exception error) {
+                closeAudioSession();
                 main.post(() -> failAndClose("Game launch failed: " + useful(error)));
             }
         });
@@ -285,6 +302,12 @@ public final class GameDisplayActivity extends Activity {
         } else if (virtualKeysDown.remove(keyCode)) {
             current.key(keyCode, 0, false);
         }
+    }
+
+    private void closeAudioSession() {
+        MoboxAudioSession current = audioSession;
+        audioSession = null;
+        if (current != null) current.close();
     }
 
     private void releaseVirtualKeys() {
@@ -423,7 +446,15 @@ public final class GameDisplayActivity extends Activity {
 
     @Override protected void onPause() {
         releaseVirtualKeys();
+        MoboxAudioSession audio = audioSession;
+        if (audio != null) audio.pause();
         super.onPause();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        MoboxAudioSession audio = audioSession;
+        if (audio != null) audio.resume();
     }
 
     @Override protected void onDestroy() {
@@ -438,6 +469,7 @@ public final class GameDisplayActivity extends Activity {
         if (running != null || current != null) {
             Thread cleanup = new Thread(() -> {
                 ProcessTreeTerminator.terminate(running, 1500L);
+                closeAudioSession();
                 if (current != null) current.close();
             }, "Mobox-Game-Session-Shutdown");
             cleanup.setDaemon(true);
