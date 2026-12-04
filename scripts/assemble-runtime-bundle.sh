@@ -46,6 +46,30 @@ install -m 0644 "$WORK/proot/BUILD-INFO.txt" "$WORK/bundle/PROOT-BUILD-INFO.txt"
 install -m 0644 "$WORK/bundle/linux-rootfs/usr/share/doc/mobox-native/BUILD-INFO.txt" "$WORK/bundle/BOX64-BUILD-INFO.txt"
 install -m 0644 "$WORK/bundle/wine-rootfs/usr/share/doc/mobox-native/BUILD-INFO.txt" "$WORK/bundle/WINE-BUILD-INFO.txt"
 
+# Carry the upstream license texts into a top-level, auditable directory.
+# The guest rootfs trees also retain their distro package copyright notices.
+mkdir -p "$WORK/bundle/LICENSES"
+install -m 0644 "$WORK/proot/COPYING" "$WORK/bundle/LICENSES/PROOT-COPYING"
+install -m 0644 "$WORK/proot/TALLOC-COPYING" "$WORK/bundle/LICENSES/TALLOC-COPYING"
+install -m 0644 "$WORK/bundle/linux-rootfs/usr/share/doc/mobox-native/BOX64-LICENSE" "$WORK/bundle/LICENSES/BOX64-LICENSE"
+for notice in WINE-COPYING WINE-COPYING.LIB WINE-LICENSE; do
+  if [[ -f "$WORK/bundle/wine-rootfs/usr/share/doc/mobox-native/$notice" ]]; then
+    install -m 0644 "$WORK/bundle/wine-rootfs/usr/share/doc/mobox-native/$notice" "$WORK/bundle/LICENSES/$notice"
+  fi
+done
+for notice in PROOT-COPYING TALLOC-COPYING BOX64-LICENSE; do
+  [[ -s "$WORK/bundle/LICENSES/$notice" ]] || { echo "Missing required license notice: $notice" >&2; exit 6; }
+done
+[[ -s "$WORK/bundle/LICENSES/WINE-COPYING" || -s "$WORK/bundle/LICENSES/WINE-LICENSE" ]] || {
+  echo "Missing Wine license notice" >&2; exit 6;
+}
+cat > "$WORK/bundle/LICENSES/README.txt" <<'EOF'
+Direct upstream notices for PRoot, talloc, Box64 and Wine are included here.
+Ubuntu package copyright notices remain in each guest rootfs under
+usr/share/doc/<package>/copyright. Review all notices and applicable source,
+redistribution and attribution obligations before redistributing this bundle.
+EOF
+
 # Android's safe extractor rejects absolute symlink targets. Convert only links
 # whose absolute targets resolve within their own guest root into equivalent
 # relative links; reject links that would escape a guest root.
@@ -107,6 +131,6 @@ EOF
 # Preserve executable bits and symbolic links, and make ownership deterministic.
 tar --zstd --hard-dereference --numeric-owner --owner=0 --group=0 -cf "$OUTPUT" \
   -C "$WORK/bundle" bin linux-rootfs wine-rootfs manifest.json \
-  PROOT-BUILD-INFO.txt BOX64-BUILD-INFO.txt WINE-BUILD-INFO.txt
+  PROOT-BUILD-INFO.txt BOX64-BUILD-INFO.txt WINE-BUILD-INFO.txt LICENSES
 sha256sum "$OUTPUT" | tee "$OUTPUT.sha256"
 printf 'Bundle: %s\nSize: %s bytes\n' "$OUTPUT" "$(stat -c '%s' "$OUTPUT")"
