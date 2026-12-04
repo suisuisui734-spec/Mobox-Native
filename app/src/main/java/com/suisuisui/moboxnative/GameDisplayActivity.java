@@ -104,7 +104,7 @@ public final class GameDisplayActivity extends Activity {
         try {
             display = new EmbeddedX11Display(this, surface, main, new EmbeddedX11Display.Listener() {
                 @Override public void onReady(EmbeddedX11Display.DisplayInfo info) {
-                    status.setText("Embedded X11 is ready. Starting Wine 11…");
+                    status.setText("Embedded X11 is ready. Starting Wine 11…\\nDirect3D translation and game audio are not validated.");
                     surface.requestFocus();
                     EmbeddedX11Display current = display;
                     if (current != null) current.focus();
