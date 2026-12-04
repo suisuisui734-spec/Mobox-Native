@@ -840,6 +840,9 @@ public final class MainActivity extends Activity {
     }
 
     private void showContainer(ContainerConfig cfg) {
+        if (selectedContainerId == null || !selectedContainerId.equals(cfg.id)) {
+            containerSettingsTab = 0;
+        }
         selectedContainerId = cfg.id;
         currentPage = -1;
         toolbarTitle.setText(cfg.name);
