@@ -24,6 +24,7 @@ import android.widget.Toast;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -315,6 +316,10 @@ public final class MainActivity extends Activity {
         engine.addView(diagnostics, diagnosticsParams);
         addCard(content, engine, 18);
 
+        Button licenses = button("OPEN SOURCE LICENSES", this::showOpenSourceLicenses);
+        licenses.setBackground(shape(SURFACE_ALT, 14));
+        addCard(content, licenses, 10);
+
         TextView footer = muted("MOBOX NATIVE  •  DEVELOPMENT BUILD", 9);
         footer.setGravity(Gravity.CENTER);
         footer.setLetterSpacing(0.08f);
@@ -328,6 +333,53 @@ public final class MainActivity extends Activity {
         refreshEngineStatus();
         refreshRuntimeStatus();
         if (BuildConfig.BUNDLED_RUNTIME) installBundledRuntimeOnFirstLaunch();
+    }
+
+    private void showOpenSourceLicenses() {
+        try {
+            String gpl;
+            String notices;
+            try (InputStream in = getAssets().open("licenses/magicdesk/GPL-3.0.txt")) {
+                gpl = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            }
+            try (InputStream in = getAssets().open("licenses/magicdesk/THIRD_PARTY_NOTICES.md")) {
+                notices = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            }
+
+            LinearLayout panel = new LinearLayout(this);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            panel.setPadding(dp(12), dp(8), dp(12), dp(8));
+            TextView attribution = muted(
+                "Embedded X11 and hosted graphics source: MagicDesk, pinned in this repository. "
+                    + "The source library is GPL-3.0; the corresponding source is included as a pinned submodule.",
+                12);
+            attribution.setLineSpacing(dp(2), 1f);
+            panel.addView(attribution);
+
+            TextView source = text(
+                "Source: github.com/suisuisui734-spec/Mobox-Native\\n"
+                    + "Embedded library: github.com/mekhontsev/magicdesk",
+                11, true);
+            LinearLayout.LayoutParams sourceParams = new LinearLayout.LayoutParams(-1, -2);
+            sourceParams.topMargin = dp(12);
+            panel.addView(source, sourceParams);
+
+            TextView licenseText = text(gpl + "\\n\\n" + notices, 10, false);
+            licenseText.setTextIsSelectable(true);
+            licenseText.setLineSpacing(dp(2), 1f);
+            LinearLayout.LayoutParams bodyParams = new LinearLayout.LayoutParams(-1, -2);
+            bodyParams.topMargin = dp(14);
+            panel.addView(licenseText, bodyParams);
+
+            ScrollView scroll = new ScrollView(this);
+            scroll.addView(panel);
+            new AlertDialog.Builder(this).setTitle("Open-source licenses")
+                .setView(scroll).setPositiveButton("Close", null).show();
+        } catch (Exception error) {
+            new AlertDialog.Builder(this).setTitle("License notices unavailable")
+                .setMessage("The bundled license asset could not be read: " + error.getMessage())
+                .setPositiveButton("OK", null).show();
+        }
     }
 
     private void refreshRuntimeStatus() {
