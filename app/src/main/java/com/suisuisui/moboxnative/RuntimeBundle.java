@@ -23,7 +23,7 @@ public final class RuntimeBundle {
     public File proot() { return new File(nativeLibraryDirectory,"libproot.so"); }
     public File linuxRoot() { return new File(root,"linux-rootfs"); }
     public File wineRoot() { return new File(root,"wine-rootfs"); }
-    /** APK-packaged glibc Box64 binary, bind-mounted over /usr/local/bin/box64 inside PRoot. */
+    /** APK-packaged Android/Bionic Box64 binary, bind-mounted over /usr/local/bin/box64 inside PRoot. */
     public File box64() { return new File(nativeLibraryDirectory,"libbox64.so"); }
     public File wine64() { return new File(wineRoot(),"usr/lib/wine/wine64"); }
 
