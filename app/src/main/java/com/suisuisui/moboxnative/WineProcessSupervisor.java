@@ -100,6 +100,13 @@ public final class WineProcessSupervisor {
         return startWineCommand(context,container,containerRoot,wineArguments,outputLog);
     }
 
+    static Process startWineCommand(Context context,ContainerConfig container,
+                                    List<String> wineArguments,File outputLog,
+                                    EmbeddedX11Display.DisplayInfo display) throws Exception {
+        File containerRoot=new File(new File(context.getFilesDir(),"containers"),container.id).getCanonicalFile();
+        return startWineCommand(context,container,containerRoot,wineArguments,outputLog,display);
+    }
+
     private static Process startWineCommand(Context context,ContainerConfig container,File containerRoot,
                                             List<String> wineArguments,File outputLog) throws Exception {
         return startWineCommand(context, container, containerRoot, wineArguments, outputLog, null);
