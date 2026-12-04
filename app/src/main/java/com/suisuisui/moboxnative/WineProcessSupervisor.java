@@ -18,8 +18,7 @@ public final class WineProcessSupervisor {
                 "/usr/local/bin/box64",
                 "/wine-rootfs/usr/lib/wine/wine64"));
         for(String arg:wineArguments) {
-            if(arg==null || arg.isEmpty() || arg.indexOf('\\0')>=0
-                    || (!arg.startsWith("/") && arg.startsWith("-")))
+            if(arg==null || arg.isEmpty() || arg.indexOf('\\0')>=0)
                 throw new IllegalArgumentException("Invalid Wine argument");
             command.add(arg);
         }
