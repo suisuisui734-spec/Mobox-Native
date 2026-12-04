@@ -1,26 +1,32 @@
 # Native engine integration status
 
-## Implemented
+## Implemented in source
 
-- Android ARM64 app shell, JNI diagnostics library, runtime catalog/download verification, bounded ZIP/TAR.ZST extraction, and isolated container workspaces.
-- Pinned component build workflows for Android-Bionic PRoot, AArch64 Linux/glibc Box64 with ARM DynaRec, and Wine 11 WoW64 x86_64.
-- Manual composite-runtime workflow that waits for all three component builds, assembles one package, normalizes guest-root symlinks for the Android extractor, strips unsupported special files, and emits a SHA-256 checksum.
-- RuntimeBundle and EngineStatus now require the single expected composite package layout and inspect the exact PRoot, Box64, and Wine ELF paths. Separate unrelated component packages can no longer make the engine appear complete.
-- PRoot argument-vector launcher API and JVM tests; no shell interpolation is used.
+- Android ARM64 application UI, runtime manager and isolated container workspaces.
+- Published composite Wine 11 + Box64 + PRoot runtime package (release `v0.1.0`) and catalog entry with exact size and SHA-256.
+- Runtime download/import verification, safe archive extraction and ELF architecture inspection.
+- Java PRoot argument-vector builder with explicit bind mounts (no shell interpolation of paths).
+- Wine prefix initializer that launches `wineboot -u`, waits with a timeout, checks the registry hive, and writes a readiness marker only after the command exits successfully.
+- Windows EXE selection and process supervision code.
+- `RuntimeSmokeTest`, which attempts PRoot guest-shell startup, Box64 `--version`, and Wine `--version` on the installed device.
+- UI launch gate that distinguishes the runtime command smoke test from full game readiness.
 
-## Still not implemented / not validated
+## Not yet complete or proven
 
-- The composite runtime workflow has not yet completed a successful end-to-end run and produced its artifact.
-- The runtime catalog remains empty; no permanent HTTPS release asset, verified size, or digest is published.
-- PRoot execution from app-private storage has not been tested on physical Android. ptrace, SELinux, executable-mapping/noexec, process signals, and bind mounts remain device validation gates.
-- Box64 and Wine 11 have not yet passed an Android PRoot smoke test together. A successful component build is not a successful Windows game launch.
-- JNI process supervision, Wine prefix initialization, container launch UI, DXVK/VKD3D, Mali/Vulkan validation, and clean process shutdown are not implemented.
-- The native bridge reports Windows launching as unsupported, so EngineStatus intentionally remains NOT READY.
+- The smoke test has not yet been reported as passing on a physical Infinix Hot 50 4G.
+- A real Wine prefix has not yet been confirmed on that physical device.
+- No Android-integrated X server/window surface is present; a Windows GUI game cannot yet be rendered in the app.
+- No validated Mali-compatible graphics translation path is integrated. Android's Vulkan feature declaration is only a capability hint, not a DXVK/VKD3D test.
+- No complete audio routing, touch controls/gamepad mapping, window focus, suspend/resume, process tree cleanup or per-game profile system.
+- No benchmark or compatibility results for Windows games.
+- Native JNI is currently a diagnostics bridge; it is not a replacement game launcher.
 
-## Required next gates
+## Required gates
 
-1. Complete the composite build and verify all ELF architectures, manifest paths, archive extraction, and SHA-256.
-2. Publish the verified archive as a stable GitHub release asset, then add its exact URL, byte size, and digest to the catalog.
-3. Install and execute PRoot on physical ARM64 Android; run Box64 and Wine smoke tests in the composite guest.
-4. Implement real Wine prefix initialization and native process lifecycle supervision.
-5. Enable Windows launch only after those tests pass, then validate graphics/input on Mali hardware.
+1. Run the command smoke test on physical ARM64 Android and retain the PRoot, Box64 and Wine logs.
+2. Verify that `wineboot -u` creates a reusable prefix and that process environment/library lookup is correct.
+3. Integrate and license-audit a standalone Android display server/window backend, with lifecycle and rendering connected to the app.
+4. Probe the actual Vulkan physical device and extensions; choose a Mali-compatible graphics path based on evidence. Do not use Turnip as a generic Mali driver.
+5. Integrate and validate the appropriate WineD3D/OpenGL or Vulkan + DXVK path; add VKD3D only for a tested Direct3D 12 path.
+6. Add audio, touch/gamepad input, controller profiles, process supervision, crash reporting and per-game options.
+7. Run a compatibility and performance test matrix on the target phone before claiming parity with Winlator.
