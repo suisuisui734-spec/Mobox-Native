@@ -14,6 +14,8 @@ on:
       - 'scripts/assemble-system-core.sh'
       - 'app/src/**'
       - 'app/build.gradle'
+      - 'app/src/**'
+      - 'app/build.gradle'
   push:
     branches: [main]
     paths:
@@ -24,6 +26,8 @@ on:
       - 'scripts/package-box64-rootfs.sh'
       - 'scripts/assemble-runtime-bundle.sh'
       - 'scripts/assemble-system-core.sh'
+      - 'app/src/**'
+      - 'app/build.gradle'
 
 permissions:
   contents: read
