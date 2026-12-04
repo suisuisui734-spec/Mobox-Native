@@ -30,9 +30,11 @@ There are two different graphics problems:
 
 The JNI Vulkan diagnostic enumerates the Android physical device and a few device properties. It does not install a GPU driver, translate Direct3D, or prove DXVK works. WineD3D/OpenGL or DXVK/Vulkan must be integrated and tested against the actual Mali driver. VKD3D-Proton is a separate Direct3D 12 requirement. Turnip is not a generic driver for Mali GPUs.
 
-## Runtime package
+## Runtime package boundaries
 
-Release v0.1.0 contains Android ARM64 PRoot, ARM64/glibc guest root, Box64 AArch64, and Wine 11 WoW64 x86_64. Its digest is verified in CI. Reuse the package; do not rebuild Wine 11 as part of routine app development.
+The app ships as one APK. It embeds the System Core: Android-Bionic PRoot and Box64 host executables in `jniLibs/arm64-v8a`, plus the ARM64/glibc guest rootfs with its Box64 component. First launch extracts and validates the System Core from `assets/system-core.tar.zst`.
+
+Wine 11 WoW64 is a separately downloaded package with a versioned `mobox-runtime.json` manifest. The downloader verifies HTTPS, exact size and SHA-256; installation validates the Wine ELF and wineboot PE32+ launcher before writing the installed marker. The v0.1.0 composite release is reused only as the pinned source input for creating the standalone Wine archive. Routine APK builds do not rebuild Wine 11.
 
 ## Validation status
 

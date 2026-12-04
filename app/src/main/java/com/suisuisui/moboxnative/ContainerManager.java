@@ -78,7 +78,7 @@ public final class ContainerManager {
 
     public static synchronized ContainerConfig assignFullRuntime(Context c,ContainerConfig cfg) throws Exception {
         RuntimeBundle bundle=RuntimeBundle.find(c);
-        if(bundle==null) throw new IllegalStateException("Verified mobox-native-full runtime is not installed");
+        if(bundle==null) throw new IllegalStateException("Verified APK System Core and separate Wine 11 runtime are not ready");
         ContainerConfig updated=cfg.withRuntime(RuntimeBundle.RUNTIME_ID);
         update(c,updated);
         return updated;

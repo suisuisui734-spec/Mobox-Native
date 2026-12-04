@@ -6,12 +6,12 @@ The Android app reads the versioned JSON catalog from this repository's raw HTTP
 - `version`: package version using the same safe identifier rules
 - `name`: display name
 - `abi`: currently `arm64-v8a`
-- `url`: direct HTTPS download URL (redirects are intentionally rejected)
+- `url`: HTTPS download URL; same-host redirects are allowed, and GitHub Release downloads may redirect only to GitHub's asset hosts (`release-assets.githubusercontent.com` or `objects.githubusercontent.com`)
 - `size_bytes`: exact archive size
 - `sha256`: trusted 64-character SHA-256 digest
 - `archive_format`: `zip`, `tar.zst`, or `tzst`
 
-The downloader stores the package under the app-private directory `files/runtimes/<id>/<version>/package.verified`. It enforces HTTPS, exact size, a 4 GiB package ceiling, and SHA-256 verification. Redirects are rejected.
+The downloader stores the package under the app-private directory `files/runtimes/<id>/<version>/package.verified`. It enforces HTTPS, exact size, a 4 GiB package ceiling, and SHA-256 verification. Redirects are followed manually with a five-hop limit; cross-host redirects are restricted to the known GitHub Release asset hosts, and non-HTTPS or untrusted destinations are rejected.
 
 Extraction re-hashes the stored archive and uses a staging directory promoted only after successful completion. ZIP rejects unsafe paths, duplicate entries and excessive expansion. TAR.ZST uses Apache Commons Compress with the Android Zstandard JNI AAR; it rejects unsafe paths, hard links and special device/FIFO entries, allows only relative symlinks contained within the runtime root, preserves executable bits and enforces entry/expansion limits.
 

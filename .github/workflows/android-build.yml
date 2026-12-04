@@ -1,4 +1,4 @@
-name: Android debug build
+name: Android source tests (APK built only by the single-APK pipeline)
 
 on:
   push:
@@ -13,11 +13,8 @@ permissions:
 jobs:
   assemble:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -29,165 +26,15 @@ jobs:
           cmdline-tools-version: 15859902
           accept-android-sdk-licenses: 'true'
           log-accepted-android-sdk-licenses: 'false'
-          packages: 'platform-tools platforms;android-36 build-tools;36.0.0 cmake;3.22.1 ndk;27.3.13750724'
-      - name: Set up Gradle 9.7.1
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 cmake;3.22.1 ndk;27.2.12479018'
+      - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.7.1'
+          gradle-version: '8.7'
       - name: Verify toolchain
         run: |
           java -version
           gradle --version
           sdkmanager --list_installed
-      - name: Download pinned Wine 11 runtime for bundled APK
-        run: |
-          mkdir -p app/src/bundled/assets
-          curl --fail --location --retry 4 --retry-all-errors \
-            "https://github.com/suisuisui734-spec/Mobox-Native/releases/download/v0.1.0/mobox-native-full-arm64-wine11.tar.zst" \
-            --output app/src/bundled/assets/mobox-native-full-arm64-wine11.tar.zst
-          ACTUAL_SHA256="$(sha256sum app/src/bundled/assets/mobox-native-full-arm64-wine11.tar.zst | cut -d ' ' -f 1)"
-          echo "Downloaded runtime SHA-256: $ACTUAL_SHA256"
-          EXPECTED_SHA256="5f368114a033800502fa39ba23f09f450faabcef93f863b6d441721307f14f1f"
-          test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
-      - name: Stage Android-executable PRoot and build Android Box64
-        env:
-          BOX64_COMMIT: '76a690cf67ccdfd45900751873d972954001b12c'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y zstd binutils
-          mkdir -p app/src/main/jniLibs/arm64-v8a
-          tar --zstd -xOf app/src/bundled/assets/mobox-native-full-arm64-wine11.tar.zst bin/proot \
-            > app/src/main/jniLibs/arm64-v8a/libproot.so
-          chmod 0755 app/src/main/jniLibs/arm64-v8a/libproot.so
-          git clone --filter=blob:none --no-checkout https://github.com/ptitSeb/box64.git upstream/box64
-          git -C upstream/box64 fetch --depth 1 origin "$BOX64_COMMIT"
-          git -C upstream/box64 checkout --detach FETCH_HEAD
-          test "$(git -C upstream/box64 rev-parse HEAD)" = "$BOX64_COMMIT"
-          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724" \
-            BOX64_SOURCE="$PWD/upstream/box64" \
-            BOX64_COMMIT="$BOX64_COMMIT" \
-            OUTPUT_BINARY="$PWD/app/src/main/jniLibs/arm64-v8a/libbox64.so" \
-            ANDROID_API=34 BUILD_JOBS=2 bash scripts/build-box64-android.sh
-          readelf -h app/src/main/jniLibs/arm64-v8a/libproot.so | grep -Eq 'Machine:.*AArch64'
-          readelf -h app/src/main/jniLibs/arm64-v8a/libbox64.so | grep -Eq 'Machine:.*AArch64'
-          readelf -l app/src/main/jniLibs/arm64-v8a/libbox64.so | grep -q '/system/bin/linker64'
-          test -s app/src/main/jniLibs/arm64-v8a/libproot.so
-          test -s app/src/main/jniLibs/arm64-v8a/libbox64.so
-      - name: Align pinned X11 libraries with stable Android API 36
-        run: |
-          sed -i 's/compileSdk 37/compileSdk 36/' \
-            third_party/magicdesk-source/hosted-runtime/build.gradle \
-            third_party/magicdesk-source/x11-runtime/build.gradle \
-            third_party/magicdesk-source/audio-runtime/build.gradle
-      - name: Install native X11 and audio build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y bison patch python3 ninja-build cmake meson
-          echo "/usr/bin" >> "$GITHUB_PATH"
       - name: Run unit tests
-        run: gradle --no-daemon --console=plain --stacktrace :app:testOnlineDebugUnitTest :app:testBundledDebugUnitTest
-      - name: Build online and bundled debug APKs
-        run: gradle --no-daemon :app:assembleOnlineDebug :app:assembleBundledDebug
-      - name: Prepare release files and checksums
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p release-assets
-          mapfile -t online_apks < <(find app/build/outputs/apk/online/debug -maxdepth 1 -type f -name '*.apk' | sort)
-          mapfile -t bundled_apks < <(find app/build/outputs/apk/bundled/debug -maxdepth 1 -type f -name '*.apk' | sort)
-          test "${#online_apks[@]}" -eq 1
-          test "${#bundled_apks[@]}" -eq 1
-          cp "${online_apks[0]}" release-assets/mobox-native-online-debug.apk
-          cp "${bundled_apks[0]}" release-assets/mobox-native-bundled-wine11-debug.apk
-          (
-            cd release-assets
-            sha256sum mobox-native-online-debug.apk mobox-native-bundled-wine11-debug.apk > SHA256SUMS
-          )
-          cat > release-assets/BUILD-INFO.txt <<EOF
-          Project: Mobox-Native
-          Source commit: ${GITHUB_SHA}
-          Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
-          Build variants: onlineDebug, bundledDebug
-          Bundled runtime: Wine 11 ARM64 composite runtime v0.1.0
-          Runtime SHA-256: 5f368114a033800502fa39ba23f09f450faabcef93f863b6d441721307f14f1f
-          Validation: CI unit tests and APK assembly only; no physical-device or Windows-game compatibility claim.
-          EOF
-      - name: Upload online APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: mobox-native-online-debug
-          path: app/build/outputs/apk/online/debug/*.apk
-          if-no-files-found: error
-      - name: Upload bundled APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: mobox-native-bundled-debug
-          path: app/build/outputs/apk/bundled/debug/*.apk
-          if-no-files-found: error
-      - name: Upload release files
-        uses: actions/upload-artifact@v4
-        with:
-          name: mobox-native-release-files
-          path: release-assets/*
-          if-no-files-found: error
-          compression-level: 0
-
-
-  publish-app-release:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    needs: assemble
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - name: Download verified build files
-        uses: actions/download-artifact@v4
-        with:
-          name: mobox-native-release-files
-          path: release-assets
-      - name: Move app-latest tag to this successful build
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const owner = context.repo.owner;
-            const repo = context.repo.repo;
-            const ref = "tags/app-latest";
-            try {
-              await github.rest.git.getRef({ owner, repo, ref });
-              await github.rest.git.updateRef({
-                owner,
-                repo,
-                ref,
-                sha: context.sha,
-                force: true
-              });
-            } catch (error) {
-              if (error.status !== 404) throw error;
-              await github.rest.git.createRef({
-                owner,
-                repo,
-                ref: "refs/tags/app-latest",
-                sha: context.sha
-              });
-            }
-      - name: Publish public experimental APK release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: app-latest
-          name: Mobox-Native app-latest (experimental)
-          prerelease: true
-          make_latest: false
-          overwrite_files: true
-          fail_on_unmatched_files: true
-          files: release-assets/*
-          body: |
-            Latest successful Android CI build of Mobox-Native.
-
-            Assets:
-            - mobox-native-online-debug.apk: downloads the Wine 11 runtime through the in-app runtime flow.
-            - mobox-native-bundled-wine11-debug.apk: includes the pinned Wine 11 ARM64 runtime inside the APK.
-            - SHA256SUMS: SHA-256 checksums for both APKs.
-            - BUILD-INFO.txt: source commit, CI run, and validation scope.
-
-            Important: These are experimental debug builds. A successful CI build is not proof of physical-device compatibility or successful Windows-game execution. This release is kept separate from the v0.1.0 runtime package release.
+        run: gradle --no-daemon :app:testDebugUnitTest
