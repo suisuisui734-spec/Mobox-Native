@@ -34,17 +34,19 @@ public final class WineProcessSupervisor {
     }
 
     public static Process start(Context context,ContainerConfig container,File executable) throws Exception {
+        return start(context,container,executable,null);
+    }
+
+    static Process start(Context context,ContainerConfig container,File executable,File outputLog) throws Exception {
+        if(container==null) throw new IllegalArgumentException("Container is required");
         if(!WinePrefixManager.STATE_READY.equals(WinePrefixManager.getState(context,container)))
             throw new IllegalStateException("Wine prefix has not been initialized");
         File canonicalExecutable=validateContainerExecutable(context,container,executable);
-        File containerRoot=canonicalExecutable.getParentFile();
-        while(containerRoot!=null && !containerRoot.getName().equals(container.id))
-            containerRoot=containerRoot.getParentFile();
-        if(containerRoot==null) throw new SecurityException("Container root was not found");
+        File containerRoot=new File(new File(context.getFilesDir(),"containers"),container.id).getCanonicalFile();
         String relative=containerRoot.toPath().relativize(canonicalExecutable.toPath())
                 .toString().replace(File.separatorChar,'/');
         return startWineCommand(context,container,containerRoot,
-                java.util.Collections.singletonList("/container/"+relative));
+                java.util.Collections.singletonList("/container/"+relative),outputLog);
     }
 
     static Process startWineCommand(Context context,ContainerConfig container,
