@@ -1,51 +1,110 @@
 package com.suisuisui.moboxnative;
 
 import android.content.Context;
-import java.io.File;
 
-/** Runtime gate: a diagnostic JNI bridge is not a Windows execution engine. */
+/**
+ * Structural preflight for the Java ProcessBuilder -> PRoot -> Box64 -> Wine path.
+ * This is not proof that a Windows program or game will run successfully.
+ */
 public final class EngineStatus {
     private EngineStatus() {}
 
     public static final class Report {
-        public final boolean bridgePresent, prootPresent, box64Present, winePresent, launcherSupported;
+        /** Optional native diagnostics bridge; not required by the Java launcher. */
+        public final boolean bridgePresent;
+        public final boolean prootPresent;
+        public final boolean box64Present;
+        public final boolean winePresent;
+        /** True only when all runtime files and directories needed by the Java path exist. */
+        public final boolean launcherSupported;
         public final String detail;
-        Report(boolean bridge, boolean proot, boolean box64, boolean wine, boolean launcher, String detail) {
-            this.bridgePresent=bridge; this.prootPresent=proot; this.box64Present=box64; this.winePresent=wine;
-            this.launcherSupported=launcher; this.detail=detail;
+
+        Report(boolean bridge, boolean proot, boolean box64, boolean wine,
+               boolean launcher, String detail) {
+            this.bridgePresent = bridge;
+            this.prootPresent = proot;
+            this.box64Present = box64;
+            this.winePresent = wine;
+            this.launcherSupported = launcher;
+            this.detail = detail;
         }
+
+        /**
+         * Confirms that a launch attempt can be made with the Java process path.
+         * It does not certify dynamic linking, Wine initialization, GPU support, or game compatibility.
+         */
         public boolean ready() {
-            return bridgePresent && prootPresent && box64Present && winePresent && launcherSupported;
+            return prootPresent && box64Present && winePresent && launcherSupported;
         }
     }
 
     public static Report inspect(Context context) {
-        boolean bridge=NativeEngine.isLoaded()
-                && "arm64-v8a".equals(NativeEngine.targetAbi())
-                && !NativeEngine.buildId().isEmpty();
-        boolean launcher=NativeEngine.windowsLaunchSupported();
-        RuntimeBundle bundle=RuntimeBundle.find(context);
-        boolean proot=bundle!=null && ElfBinaryInspector.isAarch64Executable(bundle.proot());
-        boolean box64=bundle!=null && ElfBinaryInspector.isAarch64Executable(bundle.box64());
-        boolean wine=bundle!=null && ElfBinaryInspector.isWineExecutable(bundle.wine64());
-        String detail=(bridge?"JNI diagnostics bridge loaded ("+NativeEngine.buildId()+"); ":"JNI bridge unavailable; ")
-                +(bundle==null?"complete composite runtime package missing; ":"composite runtime layout found; ")
-                +(proot?"Android ARM64 PRoot ELF valid; ":"Android ARM64 PRoot ELF missing/invalid; ")
-                +(box64?"glibc AArch64 Box64 ELF valid; ":"glibc AArch64 Box64 ELF missing/invalid; ")
-                +(wine?"Wine x86_64 ELF valid; ":"Wine x86_64 ELF missing/invalid; ")
-                +(launcher?"Windows launcher available.":"Windows launcher not implemented.");
-        return new Report(bridge,proot,box64,wine,launcher,detail);
+        String buildId = "";
+        boolean bridge = false;
+        try {
+            bridge = NativeEngine.isLoaded()
+                    && "arm64-v8a".equals(NativeEngine.targetAbi());
+            if (bridge) {
+                buildId = NativeEngine.buildId();
+                bridge = !buildId.isEmpty();
+            }
+        } catch (LinkageError | RuntimeException ignored) {
+            // Native diagnostics are optional; the Java launcher does not depend on JNI.
+            bridge = false;
+        }
+
+        RuntimeBundle bundle = RuntimeBundle.find(context);
+        boolean proot = bundle != null
+                && bundle.proot().isFile()
+                && bundle.proot().canRead()
+                && bundle.proot().canExecute()
+                && ElfBinaryInspector.isAarch64Executable(bundle.proot());
+        boolean box64 = bundle != null
+                && bundle.box64().isFile()
+                && bundle.box64().canRead()
+                && bundle.box64().canExecute()
+                && ElfBinaryInspector.isAarch64Executable(bundle.box64());
+        boolean wine = bundle != null
+                && bundle.wine64().isFile()
+                && bundle.wine64().canRead()
+                && bundle.wine64().canExecute()
+                && ElfBinaryInspector.isWineExecutable(bundle.wine64());
+
+        boolean launcher = bundle != null
+                && bundle.linuxRoot().isDirectory()
+                && bundle.wineRoot().isDirectory()
+                && proot && box64 && wine;
+
+        String detail = (bridge
+                ? "Optional JNI diagnostics bridge loaded (" + buildId + "); "
+                : "Optional JNI diagnostics bridge unavailable (not required by the Java launcher); ")
+                + (bundle == null
+                    ? "complete composite runtime package missing; "
+                    : "composite runtime layout found; ")
+                + (proot ? "Android ARM64 PRoot ELF and execute permission valid; "
+                         : "Android ARM64 PRoot missing, invalid, or not executable; ")
+                + (box64 ? "glibc AArch64 Box64 ELF and execute permission valid; "
+                         : "glibc AArch64 Box64 missing, invalid, or not executable; ")
+                + (wine ? "Wine ELF and execute permission valid; "
+                        : "Wine executable missing, invalid, or not executable; ")
+                + (launcher
+                    ? "Java ProcessBuilder launch prerequisites are present; actual process and game execution still require device testing."
+                    : "Java ProcessBuilder launch prerequisites are incomplete.");
+
+        return new Report(bridge, proot, box64, wine, launcher, detail);
     }
 
-    private static boolean hasAarch64(File root,String relative) {
-        return ElfBinaryInspector.isAarch64Executable(new File(root,relative));
+    public static boolean isAvailable(Context context) {
+        return inspect(context).ready();
     }
-    private static boolean hasWine(File root,String relative) {
-        return ElfBinaryInspector.isWineExecutable(new File(root,relative));
+
+    /** @deprecated Use isAvailable(Context) so the installed runtime is checked. */
+    @Deprecated
+    public static boolean isAvailable() {
+        return false;
     }
-    public static boolean isAvailable(Context context) { return inspect(context).ready(); }
-    @Deprecated public static boolean isAvailable() { return false; }
+
     public static String message() {
-        return "JNI diagnostics is available, but Wine/Box64 process launching is not implemented.";
+        return "The Java ProcessBuilder launcher requires valid executable PRoot, Box64, and Wine runtime files.";
     }
 }
