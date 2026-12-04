@@ -1,4 +1,15 @@
 {
   "schema_version": 1,
-  "runtimes": []
+  "runtimes": [
+    {
+      "id": "mobox-native-full",
+      "version": "0.1.0",
+      "name": "Mobox Native — Wine 11 + Box64 + PRoot",
+      "abi": "arm64-v8a",
+      "url": "https://github.com/suisuisui734-spec/Mobox-Native/releases/download/v0.1.0/mobox-native-full-arm64-wine11.tar.zst",
+      "sha256": "5f368114a033800502fa39ba23f09f450faabcef93f863b6d441721307f14f1f",
+      "size_bytes": 745447674,
+      "archive_format": "tar.zst"
+    }
+  ]
 }
