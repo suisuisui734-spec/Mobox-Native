@@ -523,7 +523,7 @@ public final class MainActivity extends Activity {
         panel.addView(button("SELECT WINDOWS EXE", () -> {
             EngineStatus.Report report = EngineStatus.inspect(this);
             if (!report.ready()) {
-                new AlertDialog.Builder(this).setTitle("Game launcher is not ready")
+                new AlertDialog.Builder(this).setTitle("Game launch prerequisites missing")
                     .setMessage(report.detail).setPositiveButton("OK", null).show();
             } else {
                 selectWindowsGame(cfg);
@@ -553,7 +553,7 @@ public final class MainActivity extends Activity {
     private void openGameLibrary() {
         EngineStatus.Report report = EngineStatus.inspect(this);
         if (!report.ready()) {
-            new AlertDialog.Builder(this).setTitle("Game launcher is not ready")
+            new AlertDialog.Builder(this).setTitle("Game launch prerequisites missing")
                 .setMessage("The game library is visible, but launching is disabled until every engine check passes.\n\n"
                     + report.detail)
                 .setPositiveButton("OK", null).show();
@@ -649,7 +649,7 @@ public final class MainActivity extends Activity {
             GraphicsCompatibility.Report graphics = GraphicsCompatibility.inspect(this);
             runOnUiThread(() -> {
                 if (isFinishing() || engineStatusText == null) return;
-                engineStatusText.setText((report.ready() ? "ENGINE READY" : "ENGINE NOT READY")
+                engineStatusText.setText((report.ready() ? "LAUNCH PREFLIGHT PASSED" : "ENGINE NOT READY")
                     + "\n" + report.detail + "\nGraphics: " + graphics.detail);
                 engineStatusText.setTextColor(report.ready() ? 0xFF79D6A1 : 0xFFFFC47D);
             });
