@@ -10,6 +10,7 @@
 - Windows EXE selection and process supervision code.
 - `RuntimeSmokeTest`, which attempts PRoot guest-shell startup, Box64 `--version`, and Wine `--version` on the installed device.
 - UI launch gate that distinguishes the runtime command smoke test from full game readiness.
+- JNI Vulkan diagnostics that call Android's Vulkan loader, enumerate physical devices and report basic device/API/swapchain information; this does not load an alternate driver or validate DXVK.
 
 ## Not yet complete or proven
 
