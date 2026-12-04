@@ -1,6 +1,6 @@
 package com.suisuisui.moboxnative;
 
-/** JNI diagnostics only; this build does not implement Windows process launching. */
+/** JNI Vulkan diagnostics and Unix-domain audio socket primitives; no Windows process launcher. */
 public final class NativeEngine {
     private static final boolean LOADED;
     static {
