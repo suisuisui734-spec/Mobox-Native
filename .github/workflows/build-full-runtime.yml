@@ -271,8 +271,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: project
-      - name: Install archive tools
-        run: sudo apt-get update && sudo apt-get install -y zstd binutils
+          submodules: recursive
+      - name: Install native and archive build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zstd binutils bison patch python3 ninja-build cmake meson
       - uses: actions/download-artifact@v4
         with:
           name: component-proot-arm64
@@ -307,6 +310,13 @@ jobs:
             dist/components/box64/mobox-box64-glibc-arm64.tar.zst \
             dist/system-core.tar.zst
           install -m 0644 dist/system-core.tar.zst project/app/src/main/assets/system-core.tar.zst
+      - name: Align pinned X11 libraries with stable Android API 36
+        run: |
+          set -euo pipefail
+          sed -i 's/compileSdk 37/compileSdk 36/' \
+            project/third_party/magicdesk-source/hosted-runtime/build.gradle \
+            project/third_party/magicdesk-source/x11-runtime/build.gradle \
+            project/third_party/magicdesk-source/audio-runtime/build.gradle
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -316,14 +326,14 @@ jobs:
         with:
           cmdline-tools-version: 15859902
           accept-android-sdk-licenses: 'true'
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 cmake;3.22.1 ndk;27.2.12479018 ndk;27.3.13750724'
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0 cmake;3.22.1 ndk;27.3.13750724'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.5.0'
+          gradle-version: '9.7.1'
       - name: Test and build the single APK
         run: |
           cd project
-          gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+          gradle --no-daemon --console=plain --stacktrace :app:testDebugUnitTest :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: mobox-native-single-apk
