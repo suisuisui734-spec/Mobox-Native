@@ -100,8 +100,10 @@ public final class GraphicsCompatibility {
     }
 
     static boolean hasDxvk27HostFloor(String summary) {
-        return isVulkanAtLeast(firstGpuField(summary, "api"), 1, 3)
-                && firstGpuFlag(summary, "maintenance5_extension");
+        String api = firstGpuField(summary, "api");
+        return isVulkanAtLeast(api, 1, 4)
+                || (isVulkanAtLeast(api, 1, 3)
+                    && firstGpuFlag(summary, "maintenance5_extension"));
     }
 
     static boolean hasDxvk3HostApiFloor(String summary) {
