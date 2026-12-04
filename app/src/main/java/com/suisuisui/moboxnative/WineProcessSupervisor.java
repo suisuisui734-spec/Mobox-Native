@@ -183,6 +183,7 @@ public final class WineProcessSupervisor {
         env.put("BOX64_LD_LIBRARY_PATH",
                 "/wine-rootfs/lib/x86_64-linux-gnu:/wine-rootfs/usr/lib/x86_64-linux-gnu"
                 +":/wine-rootfs/usr/lib/wine/x86_64-unix:/wine-rootfs/usr/lib/wine");
+        applyContainerSettings(env, container);
         if (audio != null) {
             env.put("XDG_RUNTIME_DIR", MoboxAudioSession.GUEST_RUNTIME);
             env.put("PIPEWIRE_RUNTIME_DIR", MoboxAudioSession.GUEST_RUNTIME);
@@ -198,6 +199,14 @@ public final class WineProcessSupervisor {
             env.put("TMPDIR", "/tmp");
         }
         return TrackedProcessLauncher.start(builder);
+    }
+
+    static void applyContainerSettings(Map<String, String> environment, ContainerConfig container) {
+        if (environment == null || container == null) {
+            throw new IllegalArgumentException("Runtime environment and container are required");
+        }
+        environment.putAll(Box64PresetConfig.environmentFor(container.box64Preset));
+        environment.putAll(container.environmentMap());
     }
 
     private static File validateContainerExecutable(Context context,ContainerConfig container,
