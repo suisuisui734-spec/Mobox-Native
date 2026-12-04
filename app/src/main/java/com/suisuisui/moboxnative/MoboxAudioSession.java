@@ -260,7 +260,11 @@ final class MoboxAudioSession implements AutoCloseable {
             while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
             output.getFD().sync();
         }
-        Os.chmod(config.getAbsolutePath(), 0600);
+        try {
+            Os.chmod(config.getAbsolutePath(), 0600);
+        } catch (android.system.ErrnoException error) {
+            throw new IOException("Cannot secure PipeWire configuration", error);
+        }
     }
 
     private static void closeQuietly(ParcelFileDescriptor descriptor) {
