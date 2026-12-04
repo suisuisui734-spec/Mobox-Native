@@ -31,13 +31,15 @@ public class ContainerConfigTest {
         try { new ContainerConfig(ID,"Test","","auto",320,200); fail(); }
         catch(IllegalArgumentException expected) { }
     }
-    @Test public void rejectsUnimplementedGraphicsBackends() {
-        for (String backend : new String[]{"random", "dxvk", "vkd3d"}) {
-            try {
-                new ContainerConfig(ID, "Test", "", backend, 1280, 720);
-                fail("Expected unsupported backend to be rejected: " + backend);
-            } catch (IllegalArgumentException expected) { }
+    @Test public void acceptsImplementedGraphicsBackends() {
+        for (String backend : new String[]{"auto", "wined3d", "dxvk", "vkd3d", "dxvk-vkd3d"}) {
+            ContainerConfig config = new ContainerConfig(ID, "Test", "", backend, 1280, 720);
+            assertEquals(backend, config.graphicsBackend);
         }
+        try {
+            new ContainerConfig(ID, "Test", "", "random", 1280, 720);
+            fail("Unknown renderer IDs must still be rejected");
+        } catch (IllegalArgumentException expected) { }
     }
 
     @Test public void containerSettingsPersistPresetAndEnvironmentVariables() throws Exception {
