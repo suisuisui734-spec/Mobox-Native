@@ -66,7 +66,7 @@ public final class GraphicsRuntimeManager {
         if (!base.isDirectory() && !base.mkdirs()) throw new IllegalStateException("Cannot create graphics runtime storage");
         File root = new File(base, "root");
         File marker = new File(root, ".mobox-graphics-ready");
-        if (marker.isFile() && RUNTIME_VERSION.equals(readSmallText(marker))) {
+        if (marker.isFile() && RUNTIME_VERSION.equals(readSmallText(marker).trim())) {
             try {
                 validateRuntimeRoot(root);
                 return root;
