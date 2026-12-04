@@ -2,18 +2,24 @@ package com.suisuisui.moboxnative;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.io.File;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -27,6 +33,8 @@ public final class GameDisplayActivity extends Activity {
             new Thread(r, "Mobox-Game-Launch"));
     private TextView status;
     private SurfaceView surface;
+    private LinearLayout touchControls;
+    private final Set<Integer> virtualKeysDown = new HashSet<>();
     private EmbeddedX11Display display;
     private Process gameProcess;
     private File gameLog;
@@ -50,11 +58,14 @@ public final class GameDisplayActivity extends Activity {
         status.setPadding(16, 10, 16, 10);
         status.setText("Preparing Windows game session…");
         root.addView(status, new LinearLayout.LayoutParams(-1, -2));
+        FrameLayout gameFrame = new FrameLayout(this);
         surface = new SurfaceView(this);
         surface.setFocusable(true);
         surface.setFocusableInTouchMode(true);
-        root.addView(surface, new LinearLayout.LayoutParams(-1, 0, 1f));
+        gameFrame.addView(surface, new FrameLayout.LayoutParams(-1, -1));
         surface.setOnTouchListener(this::onGameTouch);
+        touchControls = buildTouchControls(gameFrame);
+        root.addView(gameFrame, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(root);
 
         String containerId = getIntent().getStringExtra(EXTRA_CONTAINER_ID);
@@ -140,6 +151,123 @@ public final class GameDisplayActivity extends Activity {
         });
     }
 
+    private int dp(float value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private LinearLayout buildTouchControls(FrameLayout parent) {
+        LinearLayout overlay = new LinearLayout(this);
+        overlay.setOrientation(LinearLayout.HORIZONTAL);
+        overlay.setGravity(Gravity.BOTTOM | Gravity.CENTER_VERTICAL);
+        overlay.setPadding(dp(8), dp(8), dp(8), dp(8));
+        overlay.setAlpha(0.82f);
+
+        LinearLayout dpad = new LinearLayout(this);
+        dpad.setOrientation(LinearLayout.VERTICAL);
+        dpad.setGravity(Gravity.CENTER);
+        dpad.addView(keyButton("▲", KeyEvent.KEYCODE_W));
+        LinearLayout middle = new LinearLayout(this);
+        middle.setOrientation(LinearLayout.HORIZONTAL);
+        middle.addView(keyButton("◀", KeyEvent.KEYCODE_A));
+        middle.addView(keyButton("▶", KeyEvent.KEYCODE_D));
+        dpad.addView(middle);
+        dpad.addView(keyButton("▼", KeyEvent.KEYCODE_S));
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.VERTICAL);
+        actions.setGravity(Gravity.CENTER);
+        LinearLayout actionTop = new LinearLayout(this);
+        actionTop.addView(keyButton("E", KeyEvent.KEYCODE_E));
+        actionTop.addView(keyButton("Q", KeyEvent.KEYCODE_Q));
+        actions.addView(actionTop);
+        LinearLayout actionMiddle = new LinearLayout(this);
+        actionMiddle.addView(keyButton("SPACE", KeyEvent.KEYCODE_SPACE));
+        actionMiddle.addView(keyButton("SHIFT", KeyEvent.KEYCODE_SHIFT_LEFT));
+        actions.addView(actionMiddle);
+        LinearLayout actionBottom = new LinearLayout(this);
+        actionBottom.addView(keyButton("CTRL", KeyEvent.KEYCODE_CTRL_LEFT));
+        actionBottom.addView(keyButton("TAB", KeyEvent.KEYCODE_TAB));
+        actions.addView(actionBottom);
+
+        overlay.addView(dpad, new LinearLayout.LayoutParams(-2, -2, 1f));
+        overlay.addView(actions, new LinearLayout.LayoutParams(-2, -2, 1f));
+        FrameLayout.LayoutParams overlayParams = new FrameLayout.LayoutParams(
+                -1, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        parent.addView(overlay, overlayParams);
+
+        TextView toggle = new TextView(this);
+        toggle.setText("Hide controls");
+        toggle.setTextColor(0xFFFFFFFF);
+        toggle.setTextSize(11);
+        toggle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        toggle.setGravity(Gravity.CENTER);
+        toggle.setPadding(dp(10), dp(7), dp(10), dp(7));
+        toggle.setBackground(touchButtonBackground());
+        FrameLayout.LayoutParams toggleParams = new FrameLayout.LayoutParams(
+                -2, -2, Gravity.TOP | Gravity.END);
+        toggleParams.setMargins(0, dp(8), dp(8), 0);
+        parent.addView(toggle, toggleParams);
+        toggle.setOnClickListener(v -> {
+            boolean show = overlay.getVisibility() != View.VISIBLE;
+            overlay.setVisibility(show ? View.VISIBLE : View.GONE);
+            toggle.setText(show ? "Hide controls" : "Show controls");
+        });
+        return overlay;
+    }
+
+    private TextView keyButton(String label, int keyCode) {
+        TextView button = new TextView(this);
+        button.setText(label);
+        button.setTextColor(0xFFFFFFFF);
+        button.setTextSize(label.length() > 2 ? 10 : 16);
+        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        button.setGravity(Gravity.CENTER);
+        button.setMinWidth(dp(47));
+        button.setMinHeight(dp(47));
+        button.setPadding(dp(5), dp(5), dp(5), dp(5));
+        button.setBackground(touchButtonBackground());
+        button.setOnTouchListener((view, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    sendVirtualKey(keyCode, true);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    sendVirtualKey(keyCode, false);
+                    return true;
+                default:
+                    return true;
+            }
+        });
+        return button;
+    }
+
+    private GradientDrawable touchButtonBackground() {
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(0xAA1B2940);
+        background.setCornerRadius(dp(12));
+        background.setStroke(dp(1), 0xFF75BFFF);
+        return background;
+    }
+
+    private void sendVirtualKey(int keyCode, boolean down) {
+        EmbeddedX11Display current = display;
+        if (current == null) return;
+        if (down) {
+            if (virtualKeysDown.add(keyCode)) current.key(keyCode, 0, true);
+        } else if (virtualKeysDown.remove(keyCode)) {
+            current.key(keyCode, 0, false);
+        }
+    }
+
+    private void releaseVirtualKeys() {
+        EmbeddedX11Display current = display;
+        if (current != null) {
+            for (int keyCode : new HashSet<>(virtualKeysDown)) current.key(keyCode, 0, false);
+        }
+        virtualKeysDown.clear();
+    }
+
     private boolean onGameTouch(View view, MotionEvent event) {
         EmbeddedX11Display current = display;
         if (current == null) return false;
@@ -209,6 +337,7 @@ public final class GameDisplayActivity extends Activity {
 
     @Override protected void onDestroy() {
         closing = true;
+        releaseVirtualKeys();
         Process running = gameProcess;
         EmbeddedX11Display current = display;
         if (running != null || current != null) {
