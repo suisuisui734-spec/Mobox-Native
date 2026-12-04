@@ -61,6 +61,7 @@ public final class SystemCoreManager {
             return new Report(false,"Cannot create private System Core directory.");
         File archive=new File(context.getCacheDir(),ASSET_NAME);
         try {
+            if(root(context).exists()) deleteTree(root(context));
             try (InputStream in=context.getAssets().open(ASSET_NAME);
                  FileOutputStream out=new FileOutputStream(archive,false)) {
                 byte[] buffer=new byte[65536]; int n;
