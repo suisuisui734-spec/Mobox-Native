@@ -106,7 +106,7 @@ public final class MainActivity extends Activity {
     private void showContainer(ContainerConfig cfg){
         String details="Name: "+cfg.name+"\nResolution: "+cfg.width+" × "+cfg.height
             +"\nGraphics: "+cfg.graphicsBackend+"\nRuntime: "+(cfg.runtimeId.isEmpty()?"Not assigned":cfg.runtimeId)
-            +"\nPrefix: private directory created; Wine initialization pending.\n\nWindows programs cannot run until Wine and Box64 are integrated.";
+            +"\nPrefix: private directory created; Wine initialization pending.\n\nWindows launching remains locked until Wine prefix initialization and process-supervision tests pass.";
         new AlertDialog.Builder(this).setTitle(cfg.name).setMessage(details)
             .setNegativeButton("Assign Wine 11 runtime",(d,w)->worker.execute(()->{
                 try{ContainerManager.assignWineRuntime(this,cfg);
