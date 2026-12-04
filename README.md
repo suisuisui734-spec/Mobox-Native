@@ -20,7 +20,7 @@ The composite runtime is published as release `v0.1.0`:
 
 The APK pipeline verifies the published runtime digest. The existing Wine 11 runtime is reused; ordinary app builds do not rebuild the Wine toolchain. 
 
-The container model accepts only the `auto` graphics profile until a real backend has been integrated; old placeholder values (`turnip`, `virgl`, `system`) migrate to `auto`.
+The container supports two implemented graphics profiles: `auto` (leave Wine's prefix DLL order unchanged) and `wined3d` (force Wine's built-in Direct3D DLLs). The old `software` choice was not wired to the Wine process and is migrated to `auto`; placeholder values (`turnip`, `virgl`, `system`) also migrate to `auto`.
 
 ## Implemented in source
 
@@ -35,7 +35,8 @@ The container model accepts only the `auto` graphics profile until a real backen
 - Runtime archive download/import, digest verification, bounded extraction, manifest and ELF checks.
 - Java PRoot argument-vector builder, Wine prefix initialization flow and Wine process supervisor.
 - Device-side command smoke test attempting PRoot guest shell, Box64 `--version`, and Wine `--version`.
-- JNI Vulkan physical-device enumeration (GPU identity, API/driver version, graphics-queue visibility, BC/ETC2/ASTC texture-compression features, and swapchain-extension visibility).
+- JNI Android-host Vulkan diagnostics (GPU identity, API/driver version, graphics-queue visibility, BC/ETC2/ASTC texture-compression features, swapchain, maintenance5, descriptor-indexing, robustness2 and push-descriptor extension visibility). These are host-side observations, not guest Vulkan support certification.
+- Per-container WineD3D profile that applies built-in D3D8/9/10/11 and DXGI DLL overrides to the Wine process; Automatic leaves existing prefix DLL load order unchanged.
 - Android host EGL/OpenGL ES pbuffer probe (vendor, renderer and GLES version); this does not claim guest desktop OpenGL/GLX support.
 - Bounded process-tree termination for the PRoot game process and embedded X11 app_process session.
 - Embedded X11 server source integration from a pinned GPL-3.0 source submodule.
@@ -47,10 +48,10 @@ The container model accepts only the `auto` graphics profile until a real backen
 
 - PRoot, Box64, Wine prefix initialization, and the embedded X11 server have not been proven together on the target physical Android device.
 - The X11 server's Android process startup, Unix socket, Binder handshake, and Vulkan/software surface presentation still require device testing.
-- The embedded X11 renderer is not a Direct3D translation layer. WineD3D/OpenGL or DXVK/Vulkan must be integrated and validated separately.
+- The WineD3D profile selects Wine's built-in Direct3D DLLs, but the guest OpenGL/GLX rendering path still needs validation on the target device.
 - VKD3D-Proton/Direct3D 12 has not been integrated or validated.
 - The Mali Vulkan driver and required extensions must be measured on the target phone. Turnip is not a generic Mali driver.
-- DXVK, VKD3D-Proton, WineD3D guest graphics translation and Mali-specific driver integration have not been completed. The current renderer selector is limited to Automatic and Software fallback; unsupported DXVK/VKD3D choices are not shown.
+- DXVK/Vulkan and VKD3D-Proton/Direct3D 12 are not integrated. Mali host Vulkan diagnostics do not provide the x86_64 guest Vulkan bridge required by DXVK/VKD3D. The renderer selector therefore exposes only Automatic and WineD3D; unsupported translation layers are not shown.
 - The audio host session is integrated but audio playback, latency and stability require physical-device verification. Gamepad input is mapped to keyboard events, not native XInput/DirectInput emulation; physical mouse pointer events are not yet mapped.
 - Frame pacing, memory pressure, thermal behavior, and a real Windows game compatibility matrix have not been measured.
 
