@@ -45,7 +45,7 @@ public final class MainActivity extends Activity {
     private TextView runtimeStatusText;
     private volatile boolean runtimeSmokePassed = false;
     // A game display backend must exist before GUI launches can be enabled.
-    private static final boolean GAME_DISPLAY_BACKEND_IMPLEMENTED = false;
+    private static final boolean GAME_DISPLAY_BACKEND_IMPLEMENTED = true;
 
     private int dp(float v) {
         return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
@@ -630,21 +630,13 @@ public final class MainActivity extends Activity {
                     out.getFD().sync();
                 }
 
-                WindowsGameLauncher.LaunchResult launched = WindowsGameLauncher.launch(this, cfg, exe);
-                runOnUiThread(() -> Toast.makeText(this,
-                    "Wine process started. Log: " + launched.logFile.getAbsolutePath(),
-                    Toast.LENGTH_LONG).show());
-                Thread monitor = new Thread(() -> {
-                    try {
-                        int exitCode = launched.process.waitFor();
-                        runOnUiThread(() -> Toast.makeText(this,
-                            "Windows process ended (exit " + exitCode + "). Log: "
-                                + launched.logFile.getAbsolutePath(), Toast.LENGTH_LONG).show());
-                    } catch (InterruptedException interrupted) {
-                        Thread.currentThread().interrupt();
-                    }
-                }, "Mobox-Wine-Process-Monitor");
-                monitor.start();
+                runOnUiThread(() -> {
+                    if (isFinishing()) return;
+                    Intent gameDisplay = new Intent(this, GameDisplayActivity.class);
+                    gameDisplay.putExtra(GameDisplayActivity.EXTRA_CONTAINER_ID, cfg.id);
+                    gameDisplay.putExtra(GameDisplayActivity.EXTRA_GAME_PATH, "games/selected-game.exe");
+                    startActivity(gameDisplay);
+                });
             } catch (Exception ex) {
                 runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Windows game launch unavailable")
                     .setMessage(ex.getMessage()).setPositiveButton("OK", null).show());
@@ -662,8 +654,8 @@ public final class MainActivity extends Activity {
                 ? "Runtime command self-test not run: structural prerequisites are missing."
                 : smoke.detail;
             String displayDetail = GAME_DISPLAY_BACKEND_IMPLEMENTED
-                ? "Game display backend is integrated; physical-device validation is still required."
-                : "Game display backend is not integrated: no Android X server/window surface is connected.";
+                ? "Embedded X11 source and Android Surface lifecycle are integrated; physical-device rendering is not yet validated."
+                : "Game display backend is not integrated.";
             runOnUiThread(() -> {
                 if (isFinishing() || engineStatusText == null) return;
                 String status = runtimeSmokePassed
