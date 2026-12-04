@@ -2,6 +2,12 @@
 #include <vulkan/vulkan.h>
 
 #include <dlfcn.h>
+#include <cerrno>
+#include <cstring>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
+#include <unistd.h>
 #include <cstdint>
 #include <iomanip>
 #include <sstream>
@@ -175,6 +181,53 @@ std::string probeVulkan() {
     return out.str();
 }
 }  // namespace
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_suisuisui_moboxnative_NativeEngine_nativeCreateUnixServerSocket(
+        JNIEnv* env, jclass, jstring javaPath) {
+    if (javaPath == nullptr) return -EINVAL;
+    const char* path = env->GetStringUTFChars(javaPath, nullptr);
+    if (path == nullptr) return -ENOMEM;
+    const size_t pathLength = std::strlen(path);
+    if (pathLength == 0 || pathLength >= sizeof(sockaddr_un::sun_path)) {
+        env->ReleaseStringUTFChars(javaPath, path);
+        return -ENAMETOOLONG;
+    }
+
+    const int server = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (server < 0) {
+        const int error = errno;
+        env->ReleaseStringUTFChars(javaPath, path);
+        return -error;
+    }
+
+    sockaddr_un address{};
+    address.sun_family = AF_UNIX;
+    std::memcpy(address.sun_path, path, pathLength + 1);
+    int result = 0;
+    if (::bind(server, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) {
+        result = -errno;
+    } else if (::chmod(path, S_IRUSR | S_IWUSR) != 0) {
+        result = -errno;
+        ::unlink(path);
+    } else if (::listen(server, 8) != 0) {
+        result = -errno;
+        ::unlink(path);
+    }
+    env->ReleaseStringUTFChars(javaPath, path);
+    if (result < 0) {
+        ::close(server);
+        return result;
+    }
+    return server;
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_suisuisui_moboxnative_NativeEngine_nativeAcceptUnixSocket(
+        JNIEnv*, jclass, jint serverFd) {
+    const int client = ::accept4(serverFd, nullptr, nullptr, SOCK_CLOEXEC);
+    return client < 0 ? -errno : client;
+}
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_suisuisui_moboxnative_NativeEngine_nativeBuildId(JNIEnv* env, jclass) {
