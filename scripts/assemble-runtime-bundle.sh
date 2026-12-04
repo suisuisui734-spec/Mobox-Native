@@ -1,3 +1,4 @@
+# Runtime packaging pipeline: keep this script as the single source of bundle assembly behavior.
 #!/usr/bin/env bash
 set -euo pipefail
 
