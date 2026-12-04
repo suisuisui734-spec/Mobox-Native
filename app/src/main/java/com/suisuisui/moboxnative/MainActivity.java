@@ -59,7 +59,7 @@ public final class MainActivity extends Activity {
         section(content,"Containers","Create isolated container workspaces and configure display preferences.");
         content.addView(button("＋  CREATE CONTAINER",this::createContainer));
         content.addView(button("↻  REFRESH CONTAINERS",this::refreshContainers));
-        section(content,"Runtime Manager","Browse the online ARM64 runtime catalog and verify downloads in private app storage.");
+        section(content,"Runtime Manager","Download Wine 11 and other verified runtimes separately from the APK System Core.");
         content.addView(button("OPEN RUNTIME MANAGER",this::openRuntimeManager));
         content.addView(button("OPEN COMPONENT MANAGER",this::openComponentManager));
         section(content,"Graphics & Input","Mali/Vulkan backend, DXVK/VKD3D, touch controls, keyboard and mouse integration remain engine work.");
@@ -70,6 +70,7 @@ public final class MainActivity extends Activity {
         TextView status=text("DEVELOPMENT BUILD  •  WINE/BOX64 ENGINE NOT INTEGRATED",11,true); status.setGravity(Gravity.CENTER); status.setAlpha(.7f);
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2); bp.topMargin=dp(16); content.addView(status,bp);
         ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.addView(content); setContentView(scroll);
+        refreshSystemCore();
         refreshSystemCore();
         refreshContainers();
         refreshEngineStatus();
@@ -108,8 +109,8 @@ public final class MainActivity extends Activity {
             +"\nGraphics: "+cfg.graphicsBackend+"\nRuntime: "+(cfg.runtimeId.isEmpty()?"Not assigned":cfg.runtimeId)
             +"\nPrefix: private directory created; Wine initialization pending.\n\nWindows programs cannot run until Wine and Box64 are integrated.";
         new AlertDialog.Builder(this).setTitle(cfg.name).setMessage(details)
-            .setNegativeButton("Assign full runtime",(d,w)->worker.execute(()->{
-                try{ContainerManager.assignFullRuntime(this,cfg);
+            .setNegativeButton("Assign Wine 11 runtime",(d,w)->worker.execute(()->{
+                try{ContainerManager.assignWineRuntime(this,cfg);
                     runOnUiThread(()->{Toast.makeText(this,"Runtime assigned",Toast.LENGTH_SHORT).show();refreshContainers();});}
                 catch(Exception ex){runOnUiThread(()->Toast.makeText(this,"Runtime assignment unavailable: "+ex.getMessage(),Toast.LENGTH_LONG).show());}
             }))
