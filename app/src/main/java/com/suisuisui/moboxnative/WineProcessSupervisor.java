@@ -18,7 +18,7 @@ public final class WineProcessSupervisor {
                 "/usr/local/bin/box64",
                 "/wine-rootfs/usr/lib/wine/wine64"));
         for(String arg:wineArguments) {
-            if(arg==null || arg.isEmpty() || arg.indexOf('\\0')>=0)
+            if(arg==null || arg.isEmpty() || arg.indexOf('\0')>=0)
                 throw new IllegalArgumentException("Invalid Wine argument");
             command.add(arg);
         }
@@ -28,7 +28,7 @@ public final class WineProcessSupervisor {
     static List<String> buildGuestCommand(String guestExecutable) {
         if(guestExecutable==null || !guestExecutable.startsWith("/container/")
                 || guestExecutable.contains("/../") || guestExecutable.endsWith("/..")
-                || guestExecutable.indexOf('\\0')>=0)
+                || guestExecutable.indexOf('\0')>=0)
             throw new IllegalArgumentException("Windows executable must be inside the container");
         return buildGuestCommand(java.util.Collections.singletonList(guestExecutable));
     }
