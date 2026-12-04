@@ -12,13 +12,19 @@ import java.util.Comparator;
 public final class RuntimeBundle {
     public static final String RUNTIME_ID = "mobox-native-full";
     private final File root;
+    private final File nativeLibraryDirectory;
 
-    private RuntimeBundle(File root) { this.root=root; }
+    private RuntimeBundle(File root, File nativeLibraryDirectory) {
+        this.root=root;
+        this.nativeLibraryDirectory=nativeLibraryDirectory;
+    }
     public File root() { return root; }
-    public File proot() { return new File(root,"bin/proot"); }
+    /** APK-packaged host executable; Android permits exec from the installed native-library directory. */
+    public File proot() { return new File(nativeLibraryDirectory,"libproot.so"); }
     public File linuxRoot() { return new File(root,"linux-rootfs"); }
     public File wineRoot() { return new File(root,"wine-rootfs"); }
-    public File box64() { return new File(linuxRoot(),"usr/local/bin/box64"); }
+    /** APK-packaged Android/Bionic Box64 binary, bind-mounted over /usr/local/bin/box64 inside PRoot. */
+    public File box64() { return new File(nativeLibraryDirectory,"libbox64.so"); }
     public File wine64() { return new File(wineRoot(),"usr/lib/wine/wine64"); }
 
     public static RuntimeBundle find(Context context) {
@@ -27,7 +33,9 @@ public final class RuntimeBundle {
         if(candidates==null) return null;
         Arrays.sort(candidates,Comparator.comparing(File::getName).reversed());
         for(File version:candidates) {
-            RuntimeBundle bundle=new RuntimeBundle(new File(version,"root"));
+            String nativePath=context.getApplicationInfo().nativeLibraryDir;
+            if(nativePath==null || nativePath.isEmpty()) continue;
+            RuntimeBundle bundle=new RuntimeBundle(new File(version,"root"),new File(nativePath));
             if(bundle.isCompleteLayout()) return bundle;
         }
         return null;
@@ -47,8 +55,10 @@ public final class RuntimeBundle {
             return json.optInt("schema_version",-1)==1
                     && RUNTIME_ID.equals(json.optString("runtime_id"))
                     && "arm64-v8a".equals(json.optString("target_abi"))
-                    && proot().isFile() && linuxRoot().isDirectory()
-                    && box64().isFile() && wineRoot().isDirectory() && wine64().isFile();
+                    && proot().isFile() && proot().canExecute()
+                    && box64().isFile() && box64().canExecute()
+                    && linuxRoot().isDirectory() && wineRoot().isDirectory()
+                    && wine64().isFile();
         } catch(Exception ignored) { return false; }
     }
 }

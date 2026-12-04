@@ -7,11 +7,11 @@ Mobox-Native is an independent Android ARM64 Windows compatibility environment. 
 ## CPU and Windows compatibility path
 
 1. Android Java UI and process lifecycle on ARM64.
-2. Android-Bionic PRoot provides a rootless Linux guest view using ptrace.
-3. Ubuntu ARM64/glibc guest provides the Linux userspace for Box64 and supporting libraries.
-4. Box64 AArch64 with ARM DynaRec translates x86_64 Linux code.
-5. Wine 11 WoW64 x86_64 implements Windows APIs and loads Windows PE programs.
-6. Wine's Windows process then connects to a Linux/X11 display server through the guest's DISPLAY, XAUTHORITY and Unix socket path.
+2. Android-Bionic PRoot is the host executable and provides a rootless Linux guest view using ptrace.
+3. The APK also packages an Android-Bionic ARM64 Box64 host executable. It is launched by PRoot and uses ARM DynaRec to translate x86_64 Linux code.
+4. The pinned Ubuntu ARM64/glibc rootfs supplies the guest libraries and Wine 11 x86_64 WoW64 executable.
+5. Wine 11 implements Windows APIs and loads Windows PE programs.
+6. Wine's Windows process connects to the embedded Linux/X11 display server through the guest's DISPLAY, XAUTHORITY and Unix socket path.
 
 Box64 does not directly execute Windows PE files; Wine remains required.
 

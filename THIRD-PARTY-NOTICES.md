@@ -10,6 +10,14 @@ Mobox-Native is an independent Android application. It does not package or invok
 - Role: translates x86_64 Linux userspace code for the AArch64 glibc guest.
 - The runtime guest includes the upstream license notice under its documentation directory.
 
+## Android System V semaphore compatibility shim
+
+- Source package: https://github.com/termux/termux-packages/tree/815aa2fc2b68e080df15c10659a133a20a6e8c89/packages/libandroid-sysv-semaphore
+- Pinned Termux-Packages revision: `815aa2fc2b68e080df15c10659a133a20a6e8c89`
+- Source files are pinned and verified by Git blob ID in `scripts/build-box64-android.sh`.
+- Upstream source license: BSD 2-Clause, with the AOSP copyright notice; its license is packaged in the APK assets.
+- Role: supplies Android/Bionic-compatible System V semaphore functions required by the Box64 Android/Termux build. Its static archive is linked into Box64, so the app does not need another runtime shared library.
+
 ## Wine 11
 
 - Source: https://github.com/wine-mirror/wine

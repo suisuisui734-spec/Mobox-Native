@@ -48,6 +48,30 @@ jobs:
           echo "Downloaded runtime SHA-256: $ACTUAL_SHA256"
           EXPECTED_SHA256="5f368114a033800502fa39ba23f09f450faabcef93f863b6d441721307f14f1f"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
+      - name: Stage Android-executable PRoot and build Android Box64
+        env:
+          BOX64_COMMIT: '76a690cf67ccdfd45900751873d972954001b12c'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zstd binutils
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          tar --zstd -xOf app/src/bundled/assets/mobox-native-full-arm64-wine11.tar.zst bin/proot \
+            > app/src/main/jniLibs/arm64-v8a/libproot.so
+          chmod 0755 app/src/main/jniLibs/arm64-v8a/libproot.so
+          git clone --filter=blob:none --no-checkout https://github.com/ptitSeb/box64.git upstream/box64
+          git -C upstream/box64 fetch --depth 1 origin "$BOX64_COMMIT"
+          git -C upstream/box64 checkout --detach FETCH_HEAD
+          test "$(git -C upstream/box64 rev-parse HEAD)" = "$BOX64_COMMIT"
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724" \
+            BOX64_SOURCE="$PWD/upstream/box64" \
+            BOX64_COMMIT="$BOX64_COMMIT" \
+            OUTPUT_BINARY="$PWD/app/src/main/jniLibs/arm64-v8a/libbox64.so" \
+            ANDROID_API=34 BUILD_JOBS=2 bash scripts/build-box64-android.sh
+          readelf -h app/src/main/jniLibs/arm64-v8a/libproot.so | grep -Eq 'Machine:.*AArch64'
+          readelf -h app/src/main/jniLibs/arm64-v8a/libbox64.so | grep -Eq 'Machine:.*AArch64'
+          readelf -l app/src/main/jniLibs/arm64-v8a/libbox64.so | grep -q '/system/bin/linker64'
+          test -s app/src/main/jniLibs/arm64-v8a/libproot.so
+          test -s app/src/main/jniLibs/arm64-v8a/libbox64.so
       - name: Align pinned X11 libraries with stable Android API 36
         run: |
           sed -i 's/compileSdk 37/compileSdk 36/' \

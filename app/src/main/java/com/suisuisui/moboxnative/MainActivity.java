@@ -45,6 +45,7 @@ public final class MainActivity extends Activity {
     private TextView engineStatusText;
     private TextView runtimeStatusText;
     private volatile boolean runtimeSmokePassed = false;
+    private String engineDiagnosticDetails = "Run the runtime test to see technical details.";
     // A game display backend must exist before GUI launches can be enabled.
     // Source integration is present; physical-device rendering remains unvalidated.
     private static final boolean GAME_DISPLAY_BACKEND_INTEGRATED = true;
@@ -163,14 +164,14 @@ public final class MainActivity extends Activity {
         eyebrow.setLetterSpacing(0.08f);
         hero.addView(eyebrow);
 
-        TextView headline = text("Your PC games,\non Android.", 29, true);
+        TextView headline = text("Windows runtime,\nbuilt for Android.", 27, true);
         headline.setLineSpacing(dp(1), 1f);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-1, -2);
         titleParams.topMargin = dp(12);
         hero.addView(headline, titleParams);
 
         TextView description = text(
-            "A standalone Mobox-style environment built around Wine 11 and Box64.",
+            "Wine 11  •  Box64  •  ARM64",
             12, false);
         description.setTextColor(0xFFD6E7F8);
         description.setLineSpacing(dp(3), 1f);
@@ -225,14 +226,9 @@ public final class MainActivity extends Activity {
         libraryTop.setGravity(Gravity.CENTER_VERTICAL);
         TextView libraryTitle = text("Game Library", 17, true);
         libraryTop.addView(libraryTitle, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView experimental = text("ENGINE GATED", 9, true);
-        experimental.setTextColor(0xFFFFD28A);
-        experimental.setPadding(dp(8), dp(5), dp(8), dp(5));
-        experimental.setBackground(shape(0x33FFB547, 30));
-        libraryTop.addView(experimental);
         library.addView(libraryTop);
         TextView libraryDesc = muted(
-            "Choose a container and Windows .exe to try an experimental embedded-X11 session. Direct3D translation, gamepad mapping and audio are not yet validated.",
+            "Import a Windows game folder or choose an .exe file.",
             12);
         libraryDesc.setLineSpacing(dp(2), 1f);
         LinearLayout.LayoutParams libraryDescParams = new LinearLayout.LayoutParams(-1, -2);
@@ -246,10 +242,6 @@ public final class MainActivity extends Activity {
 
         LinearLayout quick = verticalCard();
         quick.addView(text("Quick Actions", 16, true));
-        TextView quickDesc = muted("Manage your isolated Windows environments.", 12);
-        LinearLayout.LayoutParams quickDescParams = new LinearLayout.LayoutParams(-1, -2);
-        quickDescParams.topMargin = dp(4);
-        quick.addView(quickDesc, quickDescParams);
 
         LinearLayout quickRow = new LinearLayout(this);
         quickRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -284,37 +276,28 @@ public final class MainActivity extends Activity {
         runtime.addView(runtimeButton, runtimeButtonParams);
         addCard(content, runtime, 12);
 
-        LinearLayout desktop = verticalCard();
-        LinearLayout desktopRow = new LinearLayout(this);
-        desktopRow.setGravity(Gravity.CENTER_VERTICAL);
-        desktopRow.addView(text("Desktop Mode", 16, true), new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView optional = text("OPTIONAL • PLANNED", 9, true);
-        optional.setTextColor(ACCENT);
-        optional.setPadding(dp(9), dp(6), dp(9), dp(6));
-        optional.setBackground(shape(0x223A9CFF, 30));
-        desktopRow.addView(optional);
-        desktop.addView(desktopRow);
-        TextView desktopDesc = muted(
-            "A desktop-style session is intended as an optional workspace. Direct game launch remains the primary design.",
-            12);
-        desktopDesc.setLineSpacing(dp(2), 1f);
-        LinearLayout.LayoutParams desktopDescParams = new LinearLayout.LayoutParams(-1, -2);
-        desktopDescParams.topMargin = dp(7);
-        desktop.addView(desktopDesc, desktopDescParams);
-        addCard(content, desktop, 12);
-
         LinearLayout engine = verticalCard();
-        engine.addView(text("Engine Diagnostics", 16, true));
-        engineStatusText = muted("Checking PRoot, Box64, Wine and launcher…", 11);
-        engineStatusText.setLineSpacing(dp(3), 1f);
+        engine.addView(text("Engine Status", 16, true));
+        engineStatusText = muted("Checking runtime…", 12);
+        engineStatusText.setLineSpacing(dp(2), 1f);
         LinearLayout.LayoutParams engineParams = new LinearLayout.LayoutParams(-1, -2);
         engineParams.topMargin = dp(8);
         engine.addView(engineStatusText, engineParams);
-        Button diagnostics = button("RUN RUNTIME SELF-TEST", this::refreshEngineStatus);
-        diagnostics.setBackground(shape(SURFACE_ALT, 14));
-        LinearLayout.LayoutParams diagnosticsParams = new LinearLayout.LayoutParams(-1, -2);
-        diagnosticsParams.topMargin = dp(12);
-        engine.addView(diagnostics, diagnosticsParams);
+
+        LinearLayout engineActions = new LinearLayout(this);
+        engineActions.setOrientation(LinearLayout.HORIZONTAL);
+        Button diagnostics = button("TEST RUNTIME", this::refreshEngineStatus);
+        Button details = button("DETAIL", this::showEngineDetails);
+        details.setBackground(shape(SURFACE_ALT, 14));
+        LinearLayout.LayoutParams testParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        testParams.rightMargin = dp(6);
+        LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        detailParams.leftMargin = dp(6);
+        engineActions.addView(diagnostics, testParams);
+        engineActions.addView(details, detailParams);
+        LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(-1, -2);
+        actionsParams.topMargin = dp(12);
+        engine.addView(engineActions, actionsParams);
         addCard(content, engine, 18);
 
         Button licenses = button("OPEN SOURCE LICENSES", this::showOpenSourceLicenses);
@@ -389,8 +372,8 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (isFinishing() || runtimeStatusText == null) return;
                 runtimeStatusText.setText(installed
-                    ? "●  Full Wine 11 runtime detected in app storage"
-                    : "○  Full Wine 11 runtime not detected yet");
+                    ? "●  Wine 11 installed"
+                    : "○  Wine 11 not installed");
                 runtimeStatusText.setTextColor(installed ? 0xFF79D6A1 : MUTED);
             });
         });
@@ -501,8 +484,8 @@ public final class MainActivity extends Activity {
     private void renderContainers(List<ContainerConfig> list) {
         if (isFinishing() || containerArea == null) return;
         containerArea.removeAllViews();
-        addSectionTitle(containerArea, "Your Containers  (" + list.size() + ")",
-            "Each container has its own private workspace and settings.");
+        addSectionTitle(containerArea, "Containers  (" + list.size() + ")",
+            "Separate Windows environments.");
         if (list.isEmpty()) {
             LinearLayout empty = verticalCard();
             empty.addView(text("No containers yet", 15, true));
@@ -581,11 +564,7 @@ public final class MainActivity extends Activity {
         panel.addView(button("IMPORT WINDOWS GAME FOLDER", () -> {
             EngineStatus.Report report = EngineStatus.inspect(this);
             if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_INTEGRATED) {
-                String reason = report.detail
-                    + "\nRuntime command self-test: " + (runtimeSmokePassed ? "passed" : "not passed")
-                    + "\nGame display backend: " + (GAME_DISPLAY_BACKEND_INTEGRATED ? "integrated" : "not integrated");
-                new AlertDialog.Builder(this).setTitle("Experimental game session is not ready")
-                    .setMessage(reason).setPositiveButton("OK", null).show();
+                showLaunchBlockedDialog();
             } else {
                 selectWindowsGameFolder(cfg);
             }
@@ -594,8 +573,7 @@ public final class MainActivity extends Activity {
         panel.addView(button("SELECT A SINGLE WINDOWS EXE", () -> {
             EngineStatus.Report report = EngineStatus.inspect(this);
             if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_INTEGRATED) {
-                new AlertDialog.Builder(this).setTitle("Experimental game session is not ready")
-                    .setMessage(report.detail).setPositiveButton("OK", null).show();
+                showLaunchBlockedDialog();
             } else {
                 selectWindowsGame(cfg);
             }
@@ -624,13 +602,7 @@ public final class MainActivity extends Activity {
     private void openGameLibrary() {
         EngineStatus.Report report = EngineStatus.inspect(this);
         if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_INTEGRATED) {
-            new AlertDialog.Builder(this).setTitle("Windows game launch is not ready")
-                .setMessage("The runtime command smoke test and embedded X11 display integration must pass before an experimental launch. Direct3D translation, gamepad mapping and audio are still unvalidated.\n\n"
-                    + report.detail + "\nRuntime command self-test: "
-                    + (runtimeSmokePassed ? "passed" : "not passed")
-                    + "\nGame display backend: "
-                    + (GAME_DISPLAY_BACKEND_INTEGRATED ? "integrated" : "not integrated"))
-                .setPositiveButton("OK", null).show();
+            showLaunchBlockedDialog();
             return;
         }
         worker.execute(() -> {
@@ -800,30 +772,62 @@ public final class MainActivity extends Activity {
     }
 
     private void refreshEngineStatus() {
+        if (engineStatusText != null) {
+            engineStatusText.setText("Testing PRoot → Box64 → Wine…");
+            engineStatusText.setTextColor(MUTED);
+        }
         worker.execute(() -> {
             EngineStatus.Report preflight = EngineStatus.inspect(this);
             RuntimeSmokeTest.Report smoke = preflight.ready() ? RuntimeSmokeTest.run(this) : null;
             GraphicsCompatibility.Report graphics = GraphicsCompatibility.inspect(this);
             runtimeSmokePassed = smoke != null && smoke.passed;
             String smokeDetail = smoke == null
-                ? "Runtime command self-test not run: structural prerequisites are missing."
+                ? "Runtime command test was not run because required files are missing."
                 : smoke.detail;
             String displayDetail = GAME_DISPLAY_BACKEND_INTEGRATED
-                ? "Embedded X11 source and Android Surface lifecycle are integrated; physical-device rendering is not yet validated."
-                : "Game display backend is not integrated.";
+                ? "X11 display code is integrated, but rendering on this phone is not verified."
+                : "X11 display backend is not integrated.";
+            String inputAudioDetail =
+                "Touch/keyboard forwarding is implemented. Gamepad, audio and Direct3D translation are not verified.";
+            String summary = !preflight.ready()
+                ? "Runtime files are incomplete or cannot execute."
+                : (!runtimeSmokePassed
+                    ? "Runtime test failed. Open Detail to see the first failing step."
+                    : "PRoot, Box64 and Wine passed. Graphics and game launch still need testing.");
+            String details = preflight.detail + "\n\n" + smokeDetail
+                + "\n\n" + displayDetail
+                + "\n" + inputAudioDetail
+                + "\n\nGraphics: " + graphics.detail;
             runOnUiThread(() -> {
                 if (isFinishing() || engineStatusText == null) return;
-                String status = runtimeSmokePassed
-                    ? "RUNTIME COMMAND SELF-TEST PASSED — GAME ENGINE INCOMPLETE"
-                    : "RUNTIME COMMAND SELF-TEST FAILED / NOT RUN";
-                engineStatusText.setText(status + "\n" + preflight.detail
-                    + "\n" + smokeDetail + "\n" + displayDetail
-                    + "\nGraphics: " + graphics.detail
-                    + "\nTouch and keyboard forwarding are wired; process-tree shutdown is managed. "
-                    + "Gamepad, audio routing and DirectX translation still need validation.");
+                engineDiagnosticDetails = details;
+                engineStatusText.setText(summary);
                 engineStatusText.setTextColor(runtimeSmokePassed ? 0xFFFFC47D : 0xFFFF8A80);
             });
         });
+    }
+
+    private void showEngineDetails() {
+        ScrollView scroll = new ScrollView(this);
+        TextView details = muted(engineDiagnosticDetails, 12);
+        details.setTextIsSelectable(true);
+        details.setLineSpacing(dp(3), 1f);
+        details.setPadding(dp(8), dp(8), dp(8), dp(8));
+        scroll.addView(details);
+        new AlertDialog.Builder(this)
+            .setTitle("Engine details")
+            .setView(scroll)
+            .setPositiveButton("Close", null)
+            .show();
+    }
+
+    private void showLaunchBlockedDialog() {
+        new AlertDialog.Builder(this)
+            .setTitle("Game launch is not ready")
+            .setMessage("Run the runtime test first. The game launcher unlocks only after PRoot, Box64 and Wine pass.")
+            .setNegativeButton("Close", null)
+            .setPositiveButton("Details", (dialog, which) -> showEngineDetails())
+            .show();
     }
 
     private void openRuntimeManager() {
