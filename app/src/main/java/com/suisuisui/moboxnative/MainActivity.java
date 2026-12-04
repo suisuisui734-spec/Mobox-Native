@@ -519,73 +519,102 @@ public final class MainActivity extends Activity {
     }
 
     private void createContainer() {
-        EditText input = new EditText(this);
-        input.setSingleLine(true);
-        input.setHint("Container name");
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        new AlertDialog.Builder(this).setTitle("Create container")
-            .setMessage("Create an isolated Windows environment with its own Wine prefix and game folder.")
-            .setView(input).setNegativeButton("Cancel", null).setPositiveButton("Create", (d, w) -> {
-                String name = input.getText().toString().trim();
+        EditText nameInput = new EditText(this);
+        nameInput.setSingleLine(true);
+        nameInput.setHint("Container name");
+        nameInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+
+        String[] resolutions = {"960 × 540", "1280 × 720", "1600 × 900", "1920 × 1080"};
+        int[][] dimensions = {{960,540},{1280,720},{1600,900},{1920,1080}};
+        String[] renderers = {"Automatic", "Software fallback"};
+        String[] presetIds = Box64PresetConfig.ids();
+        String[] presetNames = {"Stability", "Conservative", "Intermediate", "Performance"};
+        Spinner resolutionPicker = new Spinner(this);
+        resolutionPicker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, resolutions));
+        resolutionPicker.setSelection(1);
+        Spinner rendererPicker = new Spinner(this);
+        rendererPicker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, renderers));
+        Spinner presetPicker = new Spinner(this);
+        presetPicker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, presetNames));
+        presetPicker.setSelection(3);
+
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(18), dp(8), dp(18), dp(4));
+        form.addView(muted("Create a separate Windows environment. Wine 11 is assigned automatically when installed.", 12));
+        addFormField(form, "Container name", nameInput);
+        addFormField(form, "Screen resolution", resolutionPicker);
+        addFormField(form, "Graphics backend", rendererPicker);
+        addFormField(form, "Box64 preset", presetPicker);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(form);
+
+        new AlertDialog.Builder(this).setTitle("New container")
+            .setView(scroll)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Create", (dialog, which) -> {
+                String name = nameInput.getText().toString().trim();
+                int selectedResolution = resolutionPicker.getSelectedItemPosition();
+                int[] size = dimensions[selectedResolution];
+                String graphics = rendererPicker.getSelectedItemPosition() == 1 ? "software" : "auto";
+                String preset = presetIds[presetPicker.getSelectedItemPosition()];
                 ProgressDialog progress = new ProgressDialog(this);
                 progress.setTitle("Creating container");
-                progress.setMessage("Preparing the isolated workspace…");
+                progress.setMessage("Preparing container workspace…");
                 progress.setIndeterminate(true);
                 progress.setCancelable(false);
                 progress.setCanceledOnTouchOutside(false);
                 progress.show();
 
                 worker.execute(() -> {
-                    ContainerConfig created = null;
-                    String prefixError = null;
-                    boolean prefixReady = false;
                     try {
-                        created = ContainerManager.create(this, name);
-                        if (!created.runtimeId.isEmpty()) {
-                            runOnUiThread(() -> {
-                                if (progress.isShowing())
-                                    progress.setMessage("Initializing Wine 11 prefix…");
-                            });
+                        ContainerConfig created = ContainerManager.create(this, name,
+                                size[0], size[1], graphics, preset);
+                        String prefixError = null;
+                        boolean ready = false;
+                        if (RuntimeBundle.RUNTIME_ID.equals(created.runtimeId)) {
                             try {
+                                runOnUiThread(() -> { if (progress.isShowing()) progress.setMessage("Initializing Wine 11 prefix…"); });
                                 WinePrefixManager.initialize(this, created);
-                                prefixReady = true;
+                                ready = true;
                             } catch (Exception error) {
-                                prefixError = error.getMessage() == null
-                                        ? error.getClass().getSimpleName() : error.getMessage();
+                                prefixError = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
                             }
                         }
                         final ContainerConfig result = created;
-                        final boolean ready = prefixReady;
-                        final String error = prefixError;
+                        final boolean prefixReady = ready;
+                        final String failure = prefixError;
                         runOnUiThread(() -> {
                             if (progress.isShowing()) progress.dismiss();
                             if (isFinishing()) return;
-                            if (ready) {
-                                Toast.makeText(this, "Container created and Wine 11 initialized",
-                                        Toast.LENGTH_LONG).show();
-                            } else if (result.runtimeId.isEmpty()) {
-                                Toast.makeText(this, "Container created. Install Wine 11 to initialize its prefix.",
-                                        Toast.LENGTH_LONG).show();
-                            } else {
-                                new AlertDialog.Builder(this).setTitle("Container created")
-                                    .setMessage("The workspace is ready, but Wine prefix initialization failed. "
-                                            + "Open the container and retry initialization.\n\n" + error)
+                            selectedContainerId = result.id;
+                            if (prefixReady) Toast.makeText(this, "Container created and Wine prefix initialized", Toast.LENGTH_LONG).show();
+                            else if (failure != null) new AlertDialog.Builder(this).setTitle("Container created")
+                                    .setMessage("Container settings were saved, but Wine prefix initialization failed. You can retry it from the container setup page.\\n\\n" + failure)
                                     .setPositiveButton("OK", null).show();
-                            }
+                            else Toast.makeText(this, "Container created. Install Wine 11 to initialize its prefix.", Toast.LENGTH_LONG).show();
                             refreshContainers();
                         });
                     } catch (Exception error) {
                         runOnUiThread(() -> {
                             if (progress.isShowing()) progress.dismiss();
-                            if (!isFinishing()) new AlertDialog.Builder(this)
-                                .setTitle("Container creation failed")
-                                .setMessage(error.getMessage() == null
-                                        ? error.getClass().getSimpleName() : error.getMessage())
-                                .setPositiveButton("OK", null).show();
+                            if (!isFinishing()) new AlertDialog.Builder(this).setTitle("Container creation failed")
+                                    .setMessage(error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage())
+                                    .setPositiveButton("OK", null).show();
                         });
                     }
                 });
             }).show();
+    }
+
+    private void addFormField(LinearLayout parent, String label, View field) {
+        TextView heading = muted(label, 12);
+        LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(-1, -2);
+        headingParams.topMargin = dp(12);
+        parent.addView(heading, headingParams);
+        LinearLayout.LayoutParams fieldParams = new LinearLayout.LayoutParams(-1, -2);
+        fieldParams.topMargin = dp(3);
+        parent.addView(field, fieldParams);
     }
 
     private void refreshContainers() {
@@ -602,117 +631,257 @@ public final class MainActivity extends Activity {
 
     private void renderContainers(List<ContainerConfig> list) {
         if (isFinishing() || containerArea == null) return;
+        if (selectedContainerId != null) {
+            for (ContainerConfig cfg : list) if (cfg.id.equals(selectedContainerId)) {
+                showContainer(cfg);
+                return;
+            }
+            selectedContainerId = null;
+        }
         containerArea.removeAllViews();
-        addSectionTitle(containerArea, "Containers  (" + list.size() + ")",
-            "Separate Windows environments.");
+        addSectionTitle(containerArea, "Containers  (" + list.size() + ")", "Your isolated Windows environments.");
         if (list.isEmpty()) {
             LinearLayout empty = verticalCard();
-            empty.addView(text("No containers yet", 15, true));
-            empty.addView(muted("Create a container to prepare an isolated Windows environment.", 12));
-            addCard(containerArea, empty, 14);
+            TextView icon = text("▣", 34, true);
+            icon.setTextColor(ACCENT);
+            icon.setGravity(Gravity.CENTER);
+            empty.addView(icon);
+            TextView heading = text("No containers created", 16, true);
+            heading.setGravity(Gravity.CENTER);
+            empty.addView(heading);
+            TextView desc = muted("Create a container to configure a Windows environment, Wine prefix and display settings.", 12);
+            desc.setGravity(Gravity.CENTER);
+            empty.addView(desc);
+            Button create = button("＋  CREATE CONTAINER", this::createContainer);
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+            cp.topMargin = dp(12);
+            empty.addView(create, cp);
+            addCard(containerArea, empty, 12);
+            return;
         }
         for (ContainerConfig cfg : list) {
             LinearLayout item = verticalCard();
+            item.setPadding(dp(13), dp(13), dp(13), dp(13));
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
+            TextView icon = text("▣", 25, true);
+            icon.setTextColor(ACCENT);
+            icon.setGravity(Gravity.CENTER);
+            icon.setBackground(shape(SURFACE_ALT, 12));
+            row.addView(icon, new LinearLayout.LayoutParams(dp(48), dp(48)));
+
+            LinearLayout info = new LinearLayout(this);
+            info.setOrientation(LinearLayout.VERTICAL);
             TextView name = text(cfg.name, 15, true);
-            row.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
-            TextView size = text(cfg.width + " × " + cfg.height, 10, true);
-            size.setTextColor(ACCENT);
-            row.addView(size);
+            TextView details = muted(cfg.width + " × " + cfg.height + "  •  Box64 " + cfg.box64Preset, 10);
+            TextView runtime = muted(runtimeAssignmentLabel(cfg), 10);
+            info.addView(name);
+            info.addView(details);
+            info.addView(runtime);
+            LinearLayout.LayoutParams infoParams = new LinearLayout.LayoutParams(0, -2, 1f);
+            infoParams.leftMargin = dp(11);
+            row.addView(info, infoParams);
             item.addView(row);
-            TextView runtime = muted(
-                (cfg.runtimeId == null || cfg.runtimeId.isEmpty()) ? "Runtime not assigned" : "Wine 11 runtime assigned",
-                11);
-            LinearLayout.LayoutParams runtimeParams = new LinearLayout.LayoutParams(-1, -2);
-            runtimeParams.topMargin = dp(5);
-            item.addView(runtime, runtimeParams);
-            Button open = button("MANAGE CONTAINER  →", () -> showContainer(cfg));
-            open.setBackground(shape(SURFACE_ALT, 13));
-            LinearLayout.LayoutParams openParams = new LinearLayout.LayoutParams(-1, -2);
-            openParams.topMargin = dp(11);
-            item.addView(open, openParams);
+            item.setOnClickListener(v -> showContainer(cfg));
+
+            LinearLayout actions = new LinearLayout(this);
+            actions.setGravity(Gravity.CENTER_VERTICAL);
+            Button run = button("▶  RUN", () -> showInstalledGames(cfg));
+            run.setTextSize(11);
+            LinearLayout.LayoutParams runParams = new LinearLayout.LayoutParams(0, dp(43), 1f);
+            runParams.topMargin = dp(11);
+            runParams.rightMargin = dp(5);
+            actions.addView(run, runParams);
+            Button menu = button("⋮", () -> showContainerMenu(cfg));
+            menu.setTextSize(20);
+            menu.setBackground(shape(SURFACE_ALT, 12));
+            LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(dp(48), dp(43));
+            menuParams.topMargin = dp(11);
+            actions.addView(menu, menuParams);
+            item.addView(actions);
             addCard(containerArea, item, 10);
         }
     }
 
-    private void showContainer(ContainerConfig cfg) {
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(16), dp(8), dp(16), dp(4));
-        TextView details = text("Name: " + cfg.name + "\nResolution: " + cfg.width + " × " + cfg.height
-            + "\nGraphics renderer: " + ("software".equals(cfg.graphicsBackend) ? "Software fallback" : "Automatic (Vulkan when available)")
-            + "\nBox64 preset: " + cfg.box64Preset
-            + "\nEnvironment: " + ContainerConfig.defaultEnvironmentMap(cfg.box64Preset).size()
-                + " preset defaults + " + cfg.environmentMap().size() + " overrides"
-            + "\nRuntime: " + runtimeAssignmentLabel(cfg)
-            + "\nPrefix: " + (RuntimeBundle.RUNTIME_ID.equals(cfg.runtimeId)
-                ? "Check prefix status" : "Runtime assignment needs repair"), 14, false);
-        panel.addView(details);
-        TextView hint = muted("Choose an action below.", 12);
-        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
-        hp.topMargin = dp(14);
-        hp.bottomMargin = dp(6);
-        panel.addView(hint, hp);
+    private void showContainerMenu(ContainerConfig cfg) {
+        String[] actions = {"Container settings", "Open Windows desktop", "Import game folder", "Select Windows EXE", "Delete container"};
+        new AlertDialog.Builder(this).setTitle(cfg.name).setItems(actions, (dialog, which) -> {
+            switch (which) {
+                case 0: showContainer(cfg); break;
+                case 1: launchDesktopMode(cfg); break;
+                case 2: selectWindowsGameFolder(cfg); break;
+                case 3: selectWindowsGame(cfg); break;
+                case 4: deleteContainer(cfg); break;
+            }
+        }).show();
+    }
 
-        panel.addView(button("VERIFY / REPAIR WINE 11 ASSIGNMENT", () -> worker.execute(() -> {
+    private void showContainer(ContainerConfig cfg) {
+        selectedContainerId = cfg.id;
+        currentPage = -1;
+        toolbarTitle.setText(cfg.name);
+        toolbarBack.setVisibility(View.VISIBLE);
+        toolbarAdd.setVisibility(View.GONE);
+        navigationBar.setVisibility(View.GONE);
+        containerArea.removeAllViews();
+
+        LinearLayout summary = verticalCard();
+        TextView heading = text(cfg.name, 21, true);
+        summary.addView(heading);
+        TextView sub = muted("Wine 11  •  " + cfg.width + " × " + cfg.height + "  •  Box64 " + cfg.box64Preset, 11);
+        LinearLayout.LayoutParams subParams = new LinearLayout.LayoutParams(-1, -2);
+        subParams.topMargin = dp(5);
+        summary.addView(sub, subParams);
+        TextView runtime = text(runtimeAssignmentLabel(cfg), 11, true);
+        runtime.setTextColor(RuntimeBundle.RUNTIME_ID.equals(cfg.runtimeId) ? 0xFF79D6A1 : 0xFFFFC47D);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+        rp.topMargin = dp(7);
+        summary.addView(runtime, rp);
+        addCard(containerArea, summary, 12);
+
+        LinearLayout start = new LinearLayout(this);
+        start.setOrientation(LinearLayout.HORIZONTAL);
+        Button run = button("▶  RUN GAME", () -> showInstalledGames(cfg));
+        Button desktop = button("DESKTOP", () -> launchDesktopMode(cfg));
+        desktop.setBackground(shape(SURFACE_ALT, 12));
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        half.rightMargin = dp(5);
+        start.addView(run, half);
+        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        half2.leftMargin = dp(5);
+        start.addView(desktop, half2);
+        addCard(containerArea, start, 14);
+
+        LinearLayout general = settingsGroup("Container", "Basic environment settings");
+        addSettingRow(general, "Name", cfg.name, () -> renameContainer(cfg));
+        addSettingRow(general, "Screen size", cfg.width + " × " + cfg.height, () -> showResolutionPicker(cfg));
+        addCard(containerArea, general, 10);
+
+        LinearLayout graphics = settingsGroup("Graphics", "Available display backend configuration");
+        addSettingRow(graphics, "Renderer", "software".equals(cfg.graphicsBackend) ? "Software fallback" : "Automatic", () -> showGraphicsRendererPicker(cfg));
+        addCard(containerArea, graphics, 10);
+
+        LinearLayout performance = settingsGroup("Performance", "ARM64 x86_64 translation settings");
+        addSettingRow(performance, "Box64 preset", cfg.box64Preset, () -> showBox64PresetPicker(cfg));
+        addSettingRow(performance, "Environment variables", cfg.environmentMap().size() + " custom overrides", () -> showEnvironmentVariablesEditor(cfg));
+        addCard(containerArea, performance, 10);
+
+        String prefixState;
+        try { prefixState = WinePrefixManager.STATE_READY.equals(WinePrefixManager.getState(this, cfg)) ? "Initialized" : "Not initialized"; }
+        catch (Exception error) { prefixState = "Unavailable"; }
+        LinearLayout wine = settingsGroup("Wine environment", "Runtime and Windows prefix setup");
+        addSettingRow(wine, "Runtime", runtimeAssignmentLabel(cfg), () -> assignRuntimeToContainer(cfg));
+        addSettingRow(wine, "Wine prefix", prefixState, () -> initializeWinePrefix(cfg));
+        addCard(containerArea, wine, 10);
+
+        LinearLayout games = settingsGroup("Games", "Import and launch Windows applications");
+        addSettingRow(games, "Import game folder", "Copy a complete game directory", () -> selectWindowsGameFolder(cfg));
+        addSettingRow(games, "Select Windows EXE", "Choose one executable", () -> selectWindowsGame(cfg));
+        addSettingRow(games, "Installed games", "Browse this container's game list", () -> showInstalledGames(cfg));
+        addCard(containerArea, games, 10);
+
+        LinearLayout danger = settingsGroup("Container management", "Actions affecting this environment");
+        Button delete = button("DELETE CONTAINER", () -> deleteContainer(cfg));
+        delete.setBackground(shape(0xFF7A3038, 12));
+        danger.addView(delete, new LinearLayout.LayoutParams(-1, -2));
+        addCard(containerArea, danger, 12);
+    }
+
+    private LinearLayout settingsGroup(String title, String subtitle) {
+        LinearLayout card = verticalCard();
+        card.addView(text(title, 15, true));
+        TextView desc = muted(subtitle, 10);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(3);
+        p.bottomMargin = dp(7);
+        card.addView(desc, p);
+        return card;
+    }
+
+    private void addSettingRow(LinearLayout parent, String title, String value, Runnable action) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(10), 0, dp(10));
+        LinearLayout labels = new LinearLayout(this);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        labels.addView(text(title, 13, true));
+        TextView current = muted(value, 10);
+        current.setMaxLines(2);
+        labels.addView(current);
+        row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView arrow = text("›", 24, true);
+        arrow.setTextColor(ACCENT);
+        row.addView(arrow);
+        row.setOnClickListener(v -> action.run());
+        parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        View divider = new View(this);
+        divider.setBackgroundColor(0xFF29364B);
+        parent.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
+    }
+
+    private void renameContainer(ContainerConfig cfg) {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setText(cfg.name);
+        new AlertDialog.Builder(this).setTitle("Container name").setView(input)
+            .setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) -> worker.execute(() -> {
+                try {
+                    ContainerConfig current = ContainerManager.open(this, cfg.id);
+                    ContainerManager.update(this, current.withName(input.getText().toString().trim()));
+                    runOnUiThread(this::refreshContainers);
+                } catch (Exception error) {
+                    runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Name update failed")
+                            .setMessage(error.getMessage()).setPositiveButton("OK", null).show());
+                }
+            })).show();
+    }
+
+    private void assignRuntimeToContainer(ContainerConfig cfg) {
+        worker.execute(() -> {
             try {
                 ContainerConfig current = ContainerManager.open(this, cfg.id);
                 ContainerManager.assignFullRuntime(this, current);
-                runOnUiThread(() -> {
-                    Toast.makeText(this, "Verified Wine 11 runtime linked to " + cfg.name,
-                            Toast.LENGTH_LONG).show();
-                    refreshContainers();
-                });
-            } catch (Exception ex) {
+                runOnUiThread(() -> { Toast.makeText(this, "Wine 11 linked", Toast.LENGTH_SHORT).show(); refreshContainers(); });
+            } catch (Exception error) {
                 runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Runtime assignment failed")
-                    .setMessage(ex.getMessage()).setPositiveButton("OK", null).show());
+                        .setMessage(error.getMessage()).setPositiveButton("OK", null).show());
             }
-        })));
+        });
+    }
 
-        panel.addView(button("GRAPHICS RENDERER", () -> showGraphicsRendererPicker(cfg)));
-        panel.addView(button("CHANGE DISPLAY RESOLUTION", () -> showResolutionPicker(cfg)));
-        panel.addView(button("BOX64 PRESET", () -> showBox64PresetPicker(cfg)));
-        panel.addView(button("ENVIRONMENT VARIABLES", () -> showEnvironmentVariablesEditor(cfg)));
-        panel.addView(button("OPEN WINDOWS DESKTOP", () -> launchDesktopMode(cfg)));
-        panel.addView(button("LAUNCH INSTALLED GAME", () -> showInstalledGames(cfg)));
-
-        panel.addView(button("INITIALIZE WINE PREFIX", () -> worker.execute(() -> {
+    private void initializeWinePrefix(ContainerConfig cfg) {
+        ProgressDialog progress = new ProgressDialog(this);
+        progress.setTitle("Wine prefix setup");
+        progress.setMessage("Initializing Windows environment…");
+        progress.setIndeterminate(true);
+        progress.setCancelable(false);
+        progress.show();
+        worker.execute(() -> {
             try {
                 ContainerConfig current = ContainerManager.open(this, cfg.id);
                 WinePrefixManager.initialize(this, current);
+                runOnUiThread(() -> { if (progress.isShowing()) progress.dismiss(); Toast.makeText(this, "Wine prefix initialized", Toast.LENGTH_LONG).show(); refreshContainers(); });
+            } catch (Exception error) {
                 runOnUiThread(() -> {
-                    Toast.makeText(this, "Wine prefix initialized", Toast.LENGTH_LONG).show();
-                    refreshContainers();
+                    if (progress.isShowing()) progress.dismiss();
+                    new AlertDialog.Builder(this).setTitle("Wine prefix setup failed")
+                        .setMessage(error.getMessage()).setPositiveButton("OK", null).show();
                 });
-            } catch (Exception ex) {
-                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Wine initialization failed")
-                    .setMessage(ex.getMessage()).setPositiveButton("OK", null).show());
             }
-        })));
+        });
+    }
 
-        panel.addView(button("IMPORT WINDOWS GAME FOLDER", () -> selectWindowsGameFolder(cfg)));
-
-        panel.addView(button("SELECT A SINGLE WINDOWS EXE", () -> selectWindowsGame(cfg)));
-
-        panel.addView(button("DELETE CONTAINER", () -> new AlertDialog.Builder(this)
-            .setTitle("Delete " + cfg.name + "?")
-            .setMessage("Container metadata and its private files will be permanently deleted.")
-            .setNegativeButton("Cancel", null).setPositiveButton("Delete", (dd, ww) -> worker.execute(() -> {
+    private void deleteContainer(ContainerConfig cfg) {
+        new AlertDialog.Builder(this).setTitle("Delete " + cfg.name + "?")
+            .setMessage("Container settings, installed games and its private Wine prefix will be removed.")
+            .setNegativeButton("Cancel", null).setPositiveButton("Delete", (dialog, which) -> worker.execute(() -> {
                 try {
                     ContainerManager.delete(this, cfg.id);
-                    runOnUiThread(() -> {
-                        Toast.makeText(this, "Container deleted", Toast.LENGTH_SHORT).show();
-                        refreshContainers();
-                    });
-                } catch (Exception ex) {
-                    runOnUiThread(() -> Toast.makeText(this, "Delete failed: " + ex.getMessage(),
-                        Toast.LENGTH_LONG).show());
+                    runOnUiThread(() -> { selectedContainerId = null; showMainPage(0); Toast.makeText(this, "Container deleted", Toast.LENGTH_SHORT).show(); });
+                } catch (Exception error) {
+                    runOnUiThread(() -> Toast.makeText(this, "Delete failed: " + error.getMessage(), Toast.LENGTH_LONG).show());
                 }
-            })).show()));
-
-        new AlertDialog.Builder(this).setTitle(cfg.name).setView(panel)
-            .setNegativeButton("CLOSE", null).show();
+            })).show();
     }
 
     private void openGameLibrary() {
