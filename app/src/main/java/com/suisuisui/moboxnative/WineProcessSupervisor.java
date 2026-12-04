@@ -232,6 +232,8 @@ public final class WineProcessSupervisor {
             throw new IllegalArgumentException("Runtime environment and container are required");
         }
         environment.putAll(Box64PresetConfig.environmentFor(container.box64Preset));
+        String dllOverrides = GraphicsBackendConfig.wineDllOverrides(container.graphicsBackend);
+        if (!dllOverrides.isEmpty()) environment.put("WINEDLLOVERRIDES", dllOverrides);
         environment.putAll(container.environmentMap());
     }
 
