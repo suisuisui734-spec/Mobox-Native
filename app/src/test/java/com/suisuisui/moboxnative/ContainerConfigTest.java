@@ -12,6 +12,12 @@ public class ContainerConfigTest {
         assertEquals("My Game",c.name);
         assertEquals("auto",c.graphicsBackend);
     }
+    @Test public void acceptsSoftwareGraphicsRenderer() {
+        ContainerConfig config = new ContainerConfig(ID, "Game", "", "software", 1280, 720);
+        assertEquals("software", config.graphicsBackend);
+        assertEquals("software", config.withBox64Preset(Box64PresetConfig.STABILITY).graphicsBackend);
+    }
+
     @Test public void rejectsUnsafeName() {
         try { new ContainerConfig(ID,"../escape","","auto",1280,720); fail(); }
         catch(IllegalArgumentException expected) { }
@@ -40,6 +46,13 @@ public class ContainerConfigTest {
         assertEquals(Box64PresetConfig.STABILITY, restored.box64Preset);
         assertEquals("2003", restored.environmentMap().get("MESA_EXTENSION_MAX_YEAR"));
         assertEquals("fps", restored.environmentMap().get("DXVK_HUD"));
+    }
+
+    @Test public void softwareRendererChoicePersistsInContainerJson() throws Exception {
+        ContainerConfig original = new ContainerConfig(ID, "Game", "", "auto", 1280, 720)
+                .withGraphicsBackend("software");
+        ContainerConfig restored = ContainerConfig.fromJson(original.toJson());
+        assertEquals("software", restored.graphicsBackend);
     }
 
     @Test public void schemaOneContainersReceiveCurrentDefaults() throws Exception {
