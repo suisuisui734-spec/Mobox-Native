@@ -148,13 +148,15 @@ public final class RuntimeArchiveExtractor {
      * Rebase them into this extracted root and store a relative link so it remains
      * valid after the staging directory is atomically renamed to its final path.
      */
-    private static void createSafeGuestSymlink(Path root,Path linkPath,String target,String entryName)
+    private static void createSafeGuestSymlink(Path root, Path linkPath, String target, String entryName)
             throws IOException {
-        if (target==null || target.isEmpty() || target.indexOf('\\')>=0 || target.indexOf('\0')>=0)
+        if (target == null || target.isEmpty() || target.indexOf('\\\\') >= 0 || target.indexOf('\\0') >= 0) {
             throw new IOException("Invalid symbolic link target");
+        }
+
         Path targetPath;
         try {
-            Path raw=Paths.get(target);
+            Path raw = Paths.get(target);
             if (raw.isAbsolute()) {
                 String guestPath = target;
                 while (guestPath.startsWith("/")) guestPath = guestPath.substring(1);
@@ -163,15 +165,42 @@ public final class RuntimeArchiveExtractor {
                 targetPath = linkPath.getParent().resolve(raw).normalize();
             }
         } catch (InvalidPathException invalid) {
-            throw new IOException("Invalid symbolic link target",invalid);
+            throw new IOException("Invalid symbolic link target", invalid);
         }
-        if (!targetPath.startsWith(root) || targetPath.equals(linkPath))
+        if (!targetPath.startsWith(root) || targetPath.equals(linkPath)) {
             throw new IOException("Symbolic link escapes runtime root or points to itself");
-        Files.createDirectories(linkPath.getParent());
-        Path relative=linkPath.getParent().relativize(targetPath);
-        if (Files.exists(linkPath,LinkOption.NOFOLLOW_LINKS))
-            throw new IOException("Symbolic link destination already exists");
-        Files.createSymbolicLink(linkPath,relative);
+        }
+
+        // A previous guest symlink may alias an ancestor (for example /var -> /usr/var).
+        // Resolve the physical parent before computing the relative target: the link is
+        // created in that real directory, not in the lexical alias path from the TAR.
+        try {
+            Files.createDirectories(linkPath.getParent());
+            Path actualParent = linkPath.getParent().toRealPath();
+            if (!actualParent.startsWith(root)) {
+                throw new IOException("Symbolic link parent resolves outside runtime root");
+            }
+
+            // Resolve any existing symlink components in the target as well. getCanonicalFile
+            // also handles a not-yet-created final target while resolving existing ancestors.
+            Path actualTarget = targetPath.toFile().getCanonicalFile().toPath();
+            if (!actualTarget.startsWith(root)) {
+                throw new IOException("Symbolic link target resolves outside runtime root");
+            }
+
+            Path actualLink = actualParent.resolve(linkPath.getFileName()).normalize();
+            if (!actualLink.startsWith(root) || actualTarget.equals(actualLink)) {
+                throw new IOException("Symbolic link escapes runtime root or points to itself");
+            }
+            if (Files.exists(actualLink, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Symbolic link destination already exists");
+            }
+
+            Path relative = actualParent.relativize(actualTarget);
+            Files.createSymbolicLink(actualLink, relative);
+        } catch (InvalidPathException invalid) {
+            throw new IOException("Invalid symbolic link path", invalid);
+        }
     }
 
     private static void checkSize(long entry,long total) throws IOException {
