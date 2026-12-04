@@ -103,7 +103,11 @@ for current,dirs,files in os.walk(root,followlinks=False):
             p.unlink()
 PY
 
-tar --zstd --hard-dereference --numeric-owner --owner=0 --group=0 -cf "$OUTPUT" -C "$ROOTFS" .
+(
+  cd "$ROOTFS"
+  find . -mindepth 1 -printf '%P\\0' |
+    tar --null -T - --zstd --hard-dereference --numeric-owner --owner=0 --group=0 -cf "$OUTPUT"
+)
 sha256sum "$OUTPUT" | tee "$OUTPUT.sha256"
 printf 'Package: %s\n' "$OUTPUT"
 printf 'Size: %s bytes\n' "$(stat -c '%s' "$OUTPUT")"
