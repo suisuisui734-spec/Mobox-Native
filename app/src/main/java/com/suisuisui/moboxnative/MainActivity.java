@@ -1,6 +1,10 @@
 package com.suisuisui.moboxnative;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
+import android.net.Uri;
 import android.app.AlertDialog;
 import android.os.Bundle;
 import android.graphics.Typeface;
@@ -13,6 +17,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -20,6 +26,7 @@ import java.util.concurrent.Executors;
 public final class MainActivity extends Activity {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private LinearLayout content;
+    private ContainerConfig pendingLaunchContainer;
     private TextView engineStatusText;
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
     private TextView text(String s,float size,boolean bold){
@@ -94,20 +101,62 @@ public final class MainActivity extends Activity {
             +"\nGraphics: "+cfg.graphicsBackend+"\nRuntime: "+(cfg.runtimeId.isEmpty()?"Not assigned":cfg.runtimeId)
             +"\nPrefix: private directory created; Wine initialization pending.\n\nWindows programs cannot run until Wine and Box64 are integrated.";
         new AlertDialog.Builder(this).setTitle(cfg.name).setMessage(details)
+            .setNegativeButton("Assign full runtime",(d,w)->worker.execute(()->{
+                try{ContainerManager.assignFullRuntime(this,cfg);
+                    runOnUiThread(()->{Toast.makeText(this,"Runtime assigned",Toast.LENGTH_SHORT).show();refreshContainers();});}
+                catch(Exception ex){runOnUiThread(()->Toast.makeText(this,"Runtime assignment unavailable: "+ex.getMessage(),Toast.LENGTH_LONG).show());}
+            }))
             .setNeutralButton("Delete",(d,w)->new AlertDialog.Builder(this).setTitle("Delete "+cfg.name+"?")
                 .setMessage("Container metadata and its private files will be permanently deleted.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Delete",(dd,ww)->worker.execute(()->{
                     try{ContainerManager.delete(this,cfg.id);runOnUiThread(()->{Toast.makeText(this,"Container deleted",Toast.LENGTH_SHORT).show();refreshContainers();});}
                     catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Delete failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}
-                })).show()).setPositiveButton("Close",null).show();
+                })).show()).setPositiveButton("Select Windows EXE",(d,w)->selectWindowsGame(cfg)).show();
+    }
+    private void selectWindowsGame(ContainerConfig cfg){
+        pendingLaunchContainer=cfg;
+        Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        pick.setType("*/*");
+        startActivityForResult(pick,4102);
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode!=4102 || resultCode!=RESULT_OK || data==null || data.getData()==null || pendingLaunchContainer==null)return;
+        ContainerConfig cfg=pendingLaunchContainer; pendingLaunchContainer=null;
+        Uri uri=data.getData();
+        worker.execute(()->{
+            try{
+                String displayName=null;
+                try(Cursor cursor=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
+                    if(cursor!=null && cursor.moveToFirst())
+                        displayName=cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME));
+                }
+                if(displayName==null || !displayName.toLowerCase(java.util.Locale.ROOT).endsWith(".exe"))
+                    throw new IllegalArgumentException("The selected document is not a Windows .exe file");
+                File dir=new File(new File(new File(getFilesDir(),"containers"),cfg.id),"games");
+                if(!dir.isDirectory() && !dir.mkdirs())throw new IllegalStateException("Cannot create game library");
+                File exe=new File(dir,"selected-game.exe");
+                try(InputStream in=getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(exe,false)){
+                    if(in==null)throw new IllegalStateException("Cannot read selected file");
+                    byte[] buffer=new byte[65536];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+                    out.getFD().sync();
+                }
+                WindowsGameLauncher.validateLaunch(this,cfg,exe);
+            }catch(Exception ex){
+                runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Windows game launch unavailable")
+                    .setMessage(ex.getMessage()).setPositiveButton("OK",null).show());
+            }
+        });
     }
     private void refreshEngineStatus(){
         worker.execute(()->{
             EngineStatus.Report report=EngineStatus.inspect(this);
+            GraphicsCompatibility.Report graphics=GraphicsCompatibility.inspect(this);
             runOnUiThread(()->{
                 if(isFinishing() || engineStatusText==null)return;
                 engineStatusText.setText((report.ready()?"ENGINE READY":"ENGINE NOT READY")
-                    +"\\n"+report.detail);
+                    +"\n"+report.detail+"\nGraphics: "+graphics.detail);
             });
         });
     }
@@ -122,7 +171,7 @@ public final class MainActivity extends Activity {
                     .setPositiveButton("OK",null).show();return;}
                 String[] names=new String[entries.size()];
                 for(int i=0;i<entries.size();i++){RuntimeCatalog.PackageEntry e=entries.get(i);
-                    names[i]=e.displayName+" • "+e.version+" • "+(e.sizeBytes/(1024*1024))+" MB"+(RuntimeManager.isInstalled(this,e)?" ✓ Installed":"");}
+                    names[i]=e.displayName+" • "+e.version+" • "+(e.sizeBytes/(1024*1024))+" MB"+(RuntimeInstaller.isInstalled(this,e)?" ✓ Installed":"");}
                 new AlertDialog.Builder(this).setTitle("Available ARM64 runtimes").setItems(names,(dialog,which)->install(entries.get(which))).setNegativeButton("Close",null).show();
             });
         }catch(Exception ex){runOnUiThread(()->{if(!isFinishing()){loading.dismiss();Toast.makeText(this,"Catalog error: "+ex.getMessage(),Toast.LENGTH_LONG).show();}});}});
@@ -132,7 +181,7 @@ public final class MainActivity extends Activity {
             .setMessage("Download "+entry.version+" ("+(entry.sizeBytes/(1024*1024))+" MB) and verify SHA-256?")
             .setNegativeButton("Cancel",null).setPositiveButton("Download",(d,w)->{
                 Toast.makeText(this,"Downloading and verifying…",Toast.LENGTH_SHORT).show();
-                worker.execute(()->{try{File f=RuntimeManager.downloadAndVerify(this,entry);File extracted=RuntimeManager.extractVerified(this,entry);
+                worker.execute(()->{try{File extracted=RuntimeInstaller.install(this,entry);
                     runOnUiThread(()->Toast.makeText(this,"Verified and extracted: "+extracted.getAbsolutePath(),Toast.LENGTH_LONG).show());}
                     catch(Exception ex){runOnUiThread(()->Toast.makeText(this,"Install failed: "+ex.getMessage(),Toast.LENGTH_LONG).show());}});
             }).show();

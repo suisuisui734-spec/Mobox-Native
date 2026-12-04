@@ -16,8 +16,20 @@ trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/proot" "$WORK/bundle/bin" "$WORK/bundle/linux-rootfs" "$WORK/bundle/wine-rootfs" "$(dirname "$OUTPUT")"
 
 tar --zstd -xf "$PROOT_ARCHIVE" -C "$WORK/proot"
-tar --zstd -xf "$BOX64_ARCHIVE" -C "$WORK/bundle/linux-rootfs"
-tar --zstd -xf "$WINE_ARCHIVE" -C "$WORK/bundle/wine-rootfs"
+
+# Guest /dev entries are supplied by Android through PRoot bind mounts. Exclude
+# them during extraction: removing device nodes afterwards is too late because
+# unprivileged GitHub runners cannot create character/block devices.
+extract_guest_rootfs() {
+  local archive="$1"
+  local destination="$2"
+  tar --zstd -xf "$archive" -C "$destination" \
+    --exclude='./dev/*' \
+    --exclude='dev/*'
+  mkdir -p "$destination/dev"
+}
+extract_guest_rootfs "$BOX64_ARCHIVE" "$WORK/bundle/linux-rootfs"
+extract_guest_rootfs "$WINE_ARCHIVE" "$WORK/bundle/wine-rootfs"
 
 PROOT_BIN="$WORK/proot/bin/proot"
 BOX64_BIN="$WORK/bundle/linux-rootfs/usr/local/bin/box64"
@@ -38,19 +50,20 @@ install -m 0644 "$WORK/bundle/wine-rootfs/usr/share/doc/mobox-native/BUILD-INFO.
 # whose absolute targets resolve within their own guest root into equivalent
 # relative links; reject links that would escape a guest root.
 python3 - "$WORK/bundle/linux-rootfs" "$WORK/bundle/wine-rootfs" <<'PY'
-import os, pathlib, stat, sys
+import os, pathlib, stat, sys, shutil
 for root_arg in sys.argv[1:]:
     root = pathlib.Path(root_arg).resolve()
     # Android supplies these virtual devices through PRoot bind mounts; never
     # ship device nodes/FIFOs/sockets in an installable app runtime archive.
     dev = root / "dev"
-    if dev.exists() and not dev.is_symlink():
+    if dev.is_symlink() or (dev.exists() and not dev.is_dir()):
+        dev.unlink()
+    if dev.exists():
         for child in dev.iterdir():
-            if child.is_symlink() or child.is_file():
-                child.unlink()
-            elif child.is_dir():
-                import shutil
+            if child.is_dir() and not child.is_symlink():
                 shutil.rmtree(child)
+            else:
+                child.unlink()
     dev.mkdir(exist_ok=True)
     for current, dirs, files in os.walk(root, followlinks=False):
         for name in dirs + files:
@@ -58,15 +71,15 @@ for root_arg in sys.argv[1:]:
             if p.is_symlink():
                 target = os.readlink(p)
                 if target.startswith("/"):
-                    resolved = (root / target.lstrip("/")).resolve(strict=False)
-                    if not (resolved == root or root in resolved.parents):
-                        raise SystemExit(f"absolute symlink escapes root: {p} -> {target}")
-                    p.unlink()
-                    p.symlink_to(os.path.relpath(resolved, p.parent))
+                    candidate = pathlib.Path(os.path.normpath(os.fspath(root / target.lstrip("/"))))
                 else:
-                    resolved = (p.parent / target).resolve(strict=False)
-                    if not (resolved == root or root in resolved.parents):
-                        raise SystemExit(f"relative symlink escapes root: {p} -> {target}")
+                    candidate = pathlib.Path(os.path.normpath(os.fspath(p.parent / target)))
+                if candidate != root and root not in candidate.parents:
+                    kind = "absolute" if target.startswith("/") else "relative"
+                    raise SystemExit(f"{kind} symlink escapes root: {p} -> {target}")
+                if target.startswith("/"):
+                    p.unlink()
+                    p.symlink_to(os.path.relpath(candidate, p.parent))
             else:
                 mode = p.lstat().st_mode
                 if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode)):

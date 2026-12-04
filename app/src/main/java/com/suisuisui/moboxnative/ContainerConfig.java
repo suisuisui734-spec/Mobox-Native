@@ -24,6 +24,10 @@ public final class ContainerConfig {
         this.width=width; this.height=height;
     }
 
+    public ContainerConfig withRuntime(String value) {
+        return new ContainerConfig(id,name,value,graphicsBackend,width,height);
+    }
+
     JSONObject toJson() throws JSONException {
         JSONObject o=new JSONObject();
         o.put("schema_version",1); o.put("id",id); o.put("name",name);

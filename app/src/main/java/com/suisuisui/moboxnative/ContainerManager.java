@@ -58,6 +58,14 @@ public final class ContainerManager {
         return result;
     }
 
+    public static synchronized ContainerConfig assignFullRuntime(Context c,ContainerConfig cfg) throws Exception {
+        RuntimeBundle bundle=RuntimeBundle.find(c);
+        if(bundle==null) throw new IllegalStateException("Verified mobox-native-full runtime is not installed");
+        ContainerConfig updated=cfg.withRuntime(RuntimeBundle.RUNTIME_ID);
+        update(c,updated);
+        return updated;
+    }
+
     public static synchronized void update(Context c,ContainerConfig cfg) throws Exception {
         File dir=new File(root(c),cfg.id);
         if (!dir.isDirectory() || !dir.getCanonicalFile().getParentFile().equals(root(c).getCanonicalFile()))

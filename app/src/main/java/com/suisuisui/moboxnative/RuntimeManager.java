@@ -22,36 +22,59 @@ public final class RuntimeManager {
         File dir=versionDir(context,entry);
         if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("Cannot create runtime directory");
         File part=new File(dir,"package.part"), ready=new File(dir,"package.verified");
-        HttpURLConnection c=(HttpURLConnection)new URL(entry.downloadUrl.toExternalForm()).openConnection();
-        c.setConnectTimeout(CONNECT_TIMEOUT_MS); c.setReadTimeout(READ_TIMEOUT_MS);
-        c.setInstanceFollowRedirects(false);
-        c.setRequestProperty("User-Agent","MoboxNative/0.3");
+        URL current=entry.downloadUrl;
+        HttpURLConnection c=null;
         try {
-            if (c.getResponseCode()!=HttpURLConnection.HTTP_OK)
-                throw new IllegalStateException("Download failed: HTTP "+c.getResponseCode());
-            long declared=c.getContentLengthLong();
-            if (declared>=0 && declared!=entry.sizeBytes) throw new IllegalStateException("Content length mismatch");
-            MessageDigest md=MessageDigest.getInstance("SHA-256");
-            long total=0;
-            try (InputStream in=c.getInputStream(); FileOutputStream out=new FileOutputStream(part,false)) {
-                byte[] buf=new byte[65536]; int n;
-                while ((n=in.read(buf))!=-1) {
-                    total+=n;
-                    if (total>entry.sizeBytes) throw new IllegalStateException("Package exceeds declared size");
-                    md.update(buf,0,n); out.write(buf,0,n);
+            int redirects=0;
+            while (true) {
+                c=(HttpURLConnection)current.openConnection();
+                c.setConnectTimeout(CONNECT_TIMEOUT_MS);
+                c.setReadTimeout(READ_TIMEOUT_MS);
+                c.setInstanceFollowRedirects(false);
+                c.setRequestProperty("User-Agent","MoboxNative/0.3");
+                int status=c.getResponseCode();
+                if (status==301 || status==302 || status==303 || status==307 || status==308) {
+                    String location=c.getHeaderField("Location");
+                    if (location==null || location.trim().isEmpty())
+                        throw new IllegalStateException("Runtime download redirect has no Location header");
+                    URL next=new URL(current,location);
+                    if (!"https".equalsIgnoreCase(next.getProtocol()))
+                        throw new SecurityException("Runtime download redirect must remain HTTPS");
+                    if (++redirects>5) throw new IllegalStateException("Too many runtime download redirects");
+                    c.disconnect();
+                    c=null;
+                    current=next;
+                    continue;
                 }
-                out.getFD().sync();
+                if (status!=HttpURLConnection.HTTP_OK)
+                    throw new IllegalStateException("Download failed: HTTP "+status);
+                long declared=c.getContentLengthLong();
+                if (declared>=0 && declared!=entry.sizeBytes) throw new IllegalStateException("Content length mismatch");
+                MessageDigest md=MessageDigest.getInstance("SHA-256");
+                long total=0;
+                try (InputStream in=c.getInputStream(); FileOutputStream out=new FileOutputStream(part,false)) {
+                    byte[] buf=new byte[65536]; int n;
+                    while ((n=in.read(buf))!=-1) {
+                        total+=n;
+                        if (total>entry.sizeBytes) throw new IllegalStateException("Package exceeds declared size");
+                        md.update(buf,0,n);
+                        out.write(buf,0,n);
+                    }
+                    out.getFD().sync();
+                }
+                if (total!=entry.sizeBytes) throw new IllegalStateException("Downloaded size mismatch");
+                if (!toHex(md.digest()).equals(entry.sha256)) throw new SecurityException("SHA-256 mismatch");
+                if (ready.exists() && !ready.delete()) throw new IllegalStateException("Cannot replace verified package");
+                if (!part.renameTo(ready)) throw new IllegalStateException("Cannot finalize package");
+                return ready;
             }
-            if (total!=entry.sizeBytes) throw new IllegalStateException("Downloaded size mismatch");
-            if (!toHex(md.digest()).equals(entry.sha256)) throw new SecurityException("SHA-256 mismatch");
-            if (ready.exists() && !ready.delete()) throw new IllegalStateException("Cannot replace verified package");
-            if (!part.renameTo(ready)) throw new IllegalStateException("Cannot finalize package");
-            return ready;
         } catch(Exception ex) {
             //noinspection ResultOfMethodCallIgnored
             part.delete();
             throw ex;
-        } finally { c.disconnect(); }
+        } finally {
+            if (c!=null) c.disconnect();
+        }
     }
 
     public static File extractVerified(Context context, RuntimeCatalog.PackageEntry entry) throws Exception {

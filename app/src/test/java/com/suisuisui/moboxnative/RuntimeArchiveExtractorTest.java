@@ -23,9 +23,36 @@ public class RuntimeArchiveExtractorTest {
         }
         return f;
     }
+    private File zipWithDirectory(File dir,String name) throws Exception {
+        File f=new File(dir,name);
+        try(java.util.zip.ZipOutputStream out=new java.util.zip.ZipOutputStream(new FileOutputStream(f))) {
+            out.putNextEntry(new java.util.zip.ZipEntry("bin/")); out.closeEntry();
+            out.putNextEntry(new java.util.zip.ZipEntry("bin/app"));
+            out.write("hello".getBytes("UTF-8")); out.closeEntry();
+        }
+        return f;
+    }
+    private File tarWithDirectory(File dir,String name) throws Exception {
+        File f=new File(dir,name);
+        try(TarArchiveOutputStream out=new TarArchiveOutputStream(new FileOutputStream(f))) {
+            TarArchiveEntry directory=new TarArchiveEntry("bin/");
+            directory.setMode(0755); out.putArchiveEntry(directory); out.closeArchiveEntry();
+            byte[] data="hello".getBytes("UTF-8");
+            TarArchiveEntry file=new TarArchiveEntry("bin/app");
+            file.setSize(data.length); file.setMode(0755);
+            out.putArchiveEntry(file); out.write(data); out.closeArchiveEntry(); out.finish();
+        }
+        return f;
+    }
     @Test public void extractsNormalZip() throws Exception {
         File temp=Files.createTempDirectory("mobox-zip").toFile();
         RuntimeArchiveExtractor.extractZip(zip(temp,"ok.zip","bin/app","hello"),new File(temp,"root"));
+        assertEquals("hello",new String(Files.readAllBytes(new File(temp,"root/bin/app").toPath()),"UTF-8"));
+    }
+    @Test public void extractsZipDirectoryEntries() throws Exception {
+        File temp=Files.createTempDirectory("mobox-zip-dir").toFile();
+        RuntimeArchiveExtractor.extractZip(zipWithDirectory(temp,"dirs.zip"),new File(temp,"root"));
+        assertTrue(new File(temp,"root/bin").isDirectory());
         assertEquals("hello",new String(Files.readAllBytes(new File(temp,"root/bin/app").toPath()),"UTF-8"));
     }
     @Test public void rejectsZipTraversal() throws Exception {
@@ -39,6 +66,12 @@ public class RuntimeArchiveExtractorTest {
         File runner=new File(temp,"root/usr/bin/runner");
         assertEquals("hello",new String(Files.readAllBytes(runner.toPath()),"UTF-8"));
         assertTrue(runner.canExecute());
+    }
+    @Test public void extractsTarDirectoryEntries() throws Exception {
+        File temp=Files.createTempDirectory("mobox-tar-dir").toFile();
+        RuntimeArchiveExtractor.extractTar(tarWithDirectory(temp,"dirs.tar"),new File(temp,"root"));
+        assertTrue(new File(temp,"root/bin").isDirectory());
+        assertEquals("hello",new String(Files.readAllBytes(new File(temp,"root/bin/app").toPath()),"UTF-8"));
     }
     @Test public void rejectsTarTraversal() throws Exception {
         File temp=Files.createTempDirectory("mobox-tar-bad").toFile();
