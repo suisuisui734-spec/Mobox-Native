@@ -562,6 +562,8 @@ public final class MainActivity extends Activity {
             }
         })));
 
+        panel.addView(button("CHANGE DISPLAY RESOLUTION", () -> showResolutionPicker(cfg)));
+
         panel.addView(button("INITIALIZE WINE PREFIX", () -> worker.execute(() -> {
             try {
                 WinePrefixManager.initialize(this, cfg);
@@ -651,6 +653,47 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> Toast.makeText(this, ex.getMessage(), Toast.LENGTH_LONG).show());
             }
         });
+    }
+
+    private void showResolutionPicker(ContainerConfig cfg) {
+        String[] options = {
+            "640 × 480  •  Low",
+            "960 × 540  •  Balanced",
+            "1280 × 720  •  Standard",
+            "1600 × 900  •  High",
+            "1920 × 1080  •  Very high"
+        };
+        int[][] sizes = {
+            {640, 480}, {960, 540}, {1280, 720}, {1600, 900}, {1920, 1080}
+        };
+        int selected = 2;
+        for (int i = 0; i < sizes.length; i++) {
+            if (cfg.width == sizes[i][0] && cfg.height == sizes[i][1]) {
+                selected = i;
+                break;
+            }
+        }
+        new AlertDialog.Builder(this).setTitle("Container display resolution")
+            .setSingleChoiceItems(options, selected, (dialog, which) -> {
+                int width = sizes[which][0];
+                int height = sizes[which][1];
+                dialog.dismiss();
+                worker.execute(() -> {
+                    try {
+                        ContainerManager.update(this, cfg.withResolution(width, height));
+                        runOnUiThread(() -> {
+                            Toast.makeText(this, "Resolution set to " + width + " × " + height,
+                                    Toast.LENGTH_SHORT).show();
+                            refreshContainers();
+                        });
+                    } catch (Exception error) {
+                        runOnUiThread(() -> new AlertDialog.Builder(this)
+                            .setTitle("Resolution update failed")
+                            .setMessage(error.getMessage())
+                            .setPositiveButton("OK", null).show());
+                    }
+                });
+            }).setNegativeButton("Close", null).show();
     }
 
     private void selectWindowsGameFolder(ContainerConfig cfg) {
