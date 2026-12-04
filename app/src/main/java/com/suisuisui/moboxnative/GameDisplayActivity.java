@@ -72,6 +72,9 @@ public final class GameDisplayActivity extends Activity {
         gameFrame.addView(surface, new FrameLayout.LayoutParams(-1, -1));
         surface.setOnTouchListener(this::onGameTouch);
         touchControls = buildTouchControls(gameFrame);
+        boolean showTouchControls = getSharedPreferences("mobox.native", MODE_PRIVATE)
+                .getBoolean("show_touch_controls", true);
+        touchControls.setVisibility(showTouchControls ? View.VISIBLE : View.GONE);
         root.addView(gameFrame, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(root);
 
