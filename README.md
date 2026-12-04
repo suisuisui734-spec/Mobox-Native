@@ -17,7 +17,7 @@ The app now contains a Java process path and a device-side command smoke test th
 - Runtime download integrity checks, catalog metadata, SHA-256 verification and bounded TAR.ZST/ZIP extraction.
 - Container workspaces and per-container Wine prefix directories.
 - Java PRoot argument-vector construction, Wine prefix initialization code, Windows EXE selection and process supervision code.
-- Structural runtime checks and a command smoke test for PRoot, Box64 and Wine.
+- Structural runtime checks, a command smoke test for PRoot/Box64/Wine, and a JNI Vulkan physical-device probe (GPU name, Vulkan API/driver version, and swapchain-extension visibility).
 - Source-pinned build workflows for PRoot, Box64/glibc and Wine 11 WoW64.
 
 ## Known blockers before game support
