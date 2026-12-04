@@ -8,12 +8,25 @@ import java.io.File;
  * installed until download digest verification, extraction, and layout validation pass.
  */
 public final class RuntimeInstaller {
+    public interface ProgressListener {
+        void onProgress(String stage, long current, long total);
+    }
+
     private RuntimeInstaller() {}
 
     public static File install(Context context, RuntimeCatalog.PackageEntry entry) throws Exception {
-        File archive=RuntimeManager.downloadAndVerify(context,entry);
+        return install(context,entry,null);
+    }
+
+    public static File install(Context context, RuntimeCatalog.PackageEntry entry,
+                               ProgressListener progress) throws Exception {
+        notifyProgress(progress,"Downloading and verifying",0,entry.sizeBytes);
+        File archive=RuntimeManager.downloadAndVerify(context,entry,
+                (downloaded,total)->notifyProgress(progress,"Downloading and verifying",downloaded,total));
+        notifyProgress(progress,"Extracting runtime",0,0);
         File root=RuntimeManager.extractVerified(context,entry);
         if (RuntimeBundle.RUNTIME_ID.equals(entry.id)) {
+            notifyProgress(progress,"Validating runtime files",0,0);
             RuntimeBundle bundle=RuntimeBundle.find(context);
             if (bundle==null || !bundle.root().getCanonicalFile().equals(root.getCanonicalFile())) {
                 throw new IllegalStateException("Composite runtime layout validation failed");
@@ -27,7 +40,12 @@ public final class RuntimeInstaller {
         File marker=new File(root,".mobox-installed");
         if (!marker.createNewFile() && !marker.isFile())
             throw new IllegalStateException("Cannot finalize runtime installation");
+        notifyProgress(progress,"Installation complete",1,1);
         return root;
+    }
+
+    private static void notifyProgress(ProgressListener listener,String stage,long current,long total) {
+        if(listener!=null) listener.onProgress(stage,current,total);
     }
 
     public static boolean isInstalled(Context context, RuntimeCatalog.PackageEntry entry) {
