@@ -35,7 +35,7 @@ permissions:
 
 concurrency:
   group: mobox-native-full-runtime
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   proot:
