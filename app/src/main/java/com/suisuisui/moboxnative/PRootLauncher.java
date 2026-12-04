@@ -64,7 +64,8 @@ public final class PRootLauncher {
             args.add("-b");
             args.add(bind.source.getCanonicalPath()+":"+bind.destination);
         }
-        args.add("--");
+        // The pinned PRoot CLI stops parsing options at the first non-option argument.
+        // It does not implement the GNU-style "--" option terminator.
         args.addAll(guestCommand);
         return Collections.unmodifiableList(args);
     }
