@@ -50,6 +50,6 @@ cat > "$WORK/core/manifest.json" <<'EOF'
   "wine_included": false
 }
 EOF
-tar --zstd --numeric-owner --owner=0 --group=0 -cf "$OUTPUT" -C "$WORK/core" bin linux-rootfs manifest.json PROOT-BUILD-INFO.txt
+tar --zstd --hard-dereference --numeric-owner --owner=0 --group=0 -cf "$OUTPUT" -C "$WORK/core" bin linux-rootfs manifest.json PROOT-BUILD-INFO.txt
 sha256sum "$OUTPUT" | tee "$OUTPUT.sha256"
 printf 'System Core: %s bytes\n' "$(stat -c '%s' "$OUTPUT")"
