@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.app.AlertDialog;
 import android.app.ProgressDialog;
 import android.os.Bundle;
+import android.os.StatFs;
 import android.graphics.Typeface;
 import android.text.InputType;
 import android.view.Gravity;
@@ -67,6 +68,57 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.addView(content); setContentView(scroll);
         refreshContainers();
         refreshEngineStatus();
+    }
+        if(BuildConfig.BUNDLED_RUNTIME) installBundledRuntimeOnFirstLaunch();
+    }
+    private void installBundledRuntimeOnFirstLaunch(){
+        final RuntimeCatalog.PackageEntry entry;
+        try{entry=RuntimeCatalog.bundledFullRuntime();}
+        catch(Exception ex){Toast.makeText(this,"Bundled runtime metadata error: "+ex.getMessage(),Toast.LENGTH_LONG).show();return;}
+        ProgressDialog progress=new ProgressDialog(this);
+        progress.setTitle("Preparing Mobox Native");
+        progress.setMessage("Checking bundled Wine 11 runtime…");
+        progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+        progress.setMax(1000);
+        progress.setIndeterminate(true);
+        progress.setCancelable(false);
+        progress.setCanceledOnTouchOutside(false);
+        progress.show();
+        worker.execute(()->{
+            try{
+                File runtimeRoot=RuntimeInstaller.installBundled(this,entry,getAssets().open("mobox-native-full-arm64-wine11.tar.zst"),
+                    (stage,current,total)->runOnUiThread(()->{
+                        if(isFinishing() || !progress.isShowing())return;
+                        progress.setMessage(stage);
+                        if(total>0){
+                            progress.setIndeterminate(false);
+                            int percent=(int)Math.min(100,Math.max(0,(current*100L)/total));
+                            progress.setProgress(percent*10);
+                            progress.setMessage(stage+"\n"+formatMegabytes(current)+" / "+formatMegabytes(total)+" MB  •  "+percent+"%");
+                        }else progress.setIndeterminate(true);
+                    }));
+                for(ContainerConfig cfg:ContainerManager.list(this))
+                    if(cfg.runtimeId==null || cfg.runtimeId.isEmpty()) ContainerManager.assignFullRuntime(this,cfg);
+                runOnUiThread(()->{
+                    if(progress.isShowing())progress.dismiss();
+                    if(!isFinishing()){
+                        Toast.makeText(this,"Wine 11 runtime is ready: "+runtimeRoot.getAbsolutePath(),Toast.LENGTH_LONG).show();
+                        refreshContainers();
+                        refreshEngineStatus();
+                    }
+                });
+            }catch(Exception ex){
+                runOnUiThread(()->{
+                    if(progress.isShowing())progress.dismiss();
+                    if(!isFinishing())new AlertDialog.Builder(this).setTitle("Bundled runtime setup failed")
+                        .setMessage(ex.getMessage()==null?"Unknown runtime setup error":ex.getMessage())
+                        .setPositiveButton("OK",null).show();
+                });
+            }
+        });
+    }
+    private static String formatMegabytes(long bytes){
+        return String.format(java.util.Locale.ROOT,"%.1f",bytes/(1024.0*1024.0));
     }
     private void createContainer(){
         EditText input=new EditText(this); input.setSingleLine(true); input.setHint("Container name");
