@@ -60,7 +60,8 @@ public final class RuntimeBundle {
                     && proot().isFile() && proot().canExecute()
                     && box64().isFile() && box64().canExecute()
                     && linuxRoot().isDirectory() && wineRoot().isDirectory()
-                    && wine64().isFile();
+                    && wine64().isFile() && wineboot().isFile()
+                    && ElfBinaryInspector.isPeX64Executable(wineboot());
         } catch(Exception ignored) { return false; }
     }
 }
