@@ -3,7 +3,7 @@ name: Assemble complete Mobox Native runtime
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, integration/runtime-container-launcher]
     paths:
       - '.github/workflows/build-full-runtime.yml'
       - 'scripts/build-wine11-wow64.sh'
@@ -21,6 +21,7 @@ on:
       - 'scripts/build-proot-android.sh'
       - 'scripts/package-box64-rootfs.sh'
       - 'scripts/assemble-runtime-bundle.sh'
+      - 'scripts/assemble-system-core.sh'
 
 permissions:
   contents: read
