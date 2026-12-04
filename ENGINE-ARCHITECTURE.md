@@ -66,7 +66,7 @@ The repository contains an Android Java UI and container manager, a published co
 2. Box64 runs its version command in the ARM64 glibc guest.
 3. Box64 starts the Wine 11 loader and requests its version.
 
-The smoke test is not a game test. It does not start a display server, present a window, translate DirectX, provide audio or map controller input. The Android app intentionally keeps the Windows game picker locked until a display backend is integrated.
+The smoke test is not a game test. It does not start a display server, present a window, translate DirectX, provide audio or map controller input. The JNI bridge now also probes Android's Vulkan loader and enumerates physical-device properties and swapchain-extension visibility; that is not a DXVK test and does not install or switch GPU drivers. The Android app intentionally keeps the Windows game picker locked until a display backend is integrated.
 
 The composite runtime release is `v0.1.0`, for `arm64-v8a`, with Wine 11 WoW64 x86_64 and Box64 ARM64 glibc. The app CI verifies the published package digest before the bundled APK build. A successful CI build or package digest does not prove that PRoot, Box64 or Wine can run on a physical phone.
 
