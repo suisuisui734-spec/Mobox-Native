@@ -25,8 +25,18 @@ public final class ContainerManager {
     private static File configFile(File dir) { return new File(dir,"container.json"); }
 
     public static synchronized ContainerConfig create(Context c,String name) throws Exception {
+        return create(c, name, 1280, 720, "auto", Box64PresetConfig.PERFORMANCE);
+    }
+
+    /** Creates a container using the values selected in the Winlator-style setup screen. */
+    public static synchronized ContainerConfig create(Context c, String name,
+                                                       int width, int height,
+                                                       String graphicsBackend,
+                                                       String box64Preset) throws Exception {
         String id=UUID.randomUUID().toString();
-        ContainerConfig cfg=new ContainerConfig(id,name,RuntimeBundle.find(c)!=null?RuntimeBundle.RUNTIME_ID:"","auto",1280,720);
+        ContainerConfig cfg=new ContainerConfig(id,name,
+                RuntimeBundle.find(c)!=null?RuntimeBundle.RUNTIME_ID:"",
+                graphicsBackend,width,height,box64Preset,"");
         File dir=new File(root(c),id);
         if (!dir.mkdir()) throw new IllegalStateException("Cannot create container directory");
         boolean ok=false;
