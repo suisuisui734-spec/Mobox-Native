@@ -118,8 +118,10 @@ final class MoboxAudioSession implements AutoCloseable {
             MoboxAudioSession session = new MoboxAudioSession(directory,
                     "mobox-" + UUID.randomUUID(), pipeWire, pulse, engine, manager, request);
             holder[0] = session;
-            session.acceptors.execute(() -> session.acceptLoop(pipeWire, 0));
-            session.acceptors.execute(() -> session.acceptLoop(pulse, 1));
+            FileDescriptor pipeWireSocket = pipeWire;
+            FileDescriptor pulseSocket = pulse;
+            session.acceptors.execute(() -> session.acceptLoop(pipeWireSocket, 0));
+            session.acceptors.execute(() -> session.acceptLoop(pulseSocket, 1));
             session.resume();
             return session;
         } catch (Exception error) {
