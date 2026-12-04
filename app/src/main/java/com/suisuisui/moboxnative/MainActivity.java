@@ -18,6 +18,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -52,6 +53,7 @@ public final class MainActivity extends Activity {
     private Button toolbarAdd;
     private int currentPage = 0;
     private String selectedContainerId;
+    private int containerSettingsTab = 0;
     private volatile boolean runtimeSmokePassed = false;
     private String engineDiagnosticDetails = "Run the runtime test to see technical details.";
     // A game display backend must exist before GUI launches can be enabled.
@@ -754,41 +756,68 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, dp(48), 1f);
         half2.leftMargin = dp(5);
         start.addView(desktop, half2);
-        addCard(containerArea, start, 14);
+        addCard(containerArea, start, 12);
 
-        LinearLayout general = settingsGroup("Container", "Basic environment settings");
-        addSettingRow(general, "Name", cfg.name, () -> renameContainer(cfg));
-        addSettingRow(general, "Screen size", cfg.width + " × " + cfg.height, () -> showResolutionPicker(cfg));
-        addCard(containerArea, general, 10);
+        String[] tabs = {"GENERAL", "GRAPHICS", "ADVANCED", "GAMES"};
+        HorizontalScrollView tabScroll = new HorizontalScrollView(this);
+        tabScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout tabBar = new LinearLayout(this);
+        tabBar.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < tabs.length; i++) {
+            final int tabIndex = i;
+            TextView tab = text(tabs[i], 10, true);
+            tab.setGravity(Gravity.CENTER);
+            tab.setPadding(dp(15), dp(11), dp(15), dp(11));
+            tab.setTextColor(containerSettingsTab == i ? ACCENT : MUTED);
+            tab.setBackground(shape(containerSettingsTab == i ? 0xFF253A59 : SURFACE, 10));
+            LinearLayout.LayoutParams tabParams = new LinearLayout.LayoutParams(-2, -2);
+            tabParams.rightMargin = dp(6);
+            tabBar.addView(tab, tabParams);
+            tab.setOnClickListener(v -> {
+                containerSettingsTab = tabIndex;
+                showContainer(cfg);
+            });
+        }
+        tabScroll.addView(tabBar);
+        LinearLayout.LayoutParams tabScrollParams = new LinearLayout.LayoutParams(-1, -2);
+        tabScrollParams.bottomMargin = dp(12);
+        containerArea.addView(tabScroll, tabScrollParams);
 
-        LinearLayout graphics = settingsGroup("Graphics", "Available display backend configuration");
-        addSettingRow(graphics, "Renderer", "software".equals(cfg.graphicsBackend) ? "Software fallback" : "Automatic", () -> showGraphicsRendererPicker(cfg));
-        addCard(containerArea, graphics, 10);
-
-        LinearLayout performance = settingsGroup("Performance", "ARM64 x86_64 translation settings");
-        addSettingRow(performance, "Box64 preset", cfg.box64Preset, () -> showBox64PresetPicker(cfg));
-        addSettingRow(performance, "Environment variables", cfg.environmentMap().size() + " custom overrides", () -> showEnvironmentVariablesEditor(cfg));
-        addCard(containerArea, performance, 10);
-
-        String prefixState;
-        try { prefixState = WinePrefixManager.STATE_READY.equals(WinePrefixManager.getState(this, cfg)) ? "Initialized" : "Not initialized"; }
-        catch (Exception error) { prefixState = "Unavailable"; }
-        LinearLayout wine = settingsGroup("Wine environment", "Runtime and Windows prefix setup");
-        addSettingRow(wine, "Runtime", runtimeAssignmentLabel(cfg), () -> assignRuntimeToContainer(cfg));
-        addSettingRow(wine, "Wine prefix", prefixState, () -> initializeWinePrefix(cfg));
-        addCard(containerArea, wine, 10);
-
-        LinearLayout games = settingsGroup("Games", "Import and launch Windows applications");
-        addSettingRow(games, "Import game folder", "Copy a complete game directory", () -> selectWindowsGameFolder(cfg));
-        addSettingRow(games, "Select Windows EXE", "Choose one executable", () -> selectWindowsGame(cfg));
-        addSettingRow(games, "Installed games", "Browse this container's game list", () -> showInstalledGames(cfg));
-        addCard(containerArea, games, 10);
-
-        LinearLayout danger = settingsGroup("Container management", "Actions affecting this environment");
-        Button delete = button("DELETE CONTAINER", () -> deleteContainer(cfg));
-        delete.setBackground(shape(0xFF7A3038, 12));
-        danger.addView(delete, new LinearLayout.LayoutParams(-1, -2));
-        addCard(containerArea, danger, 12);
+        if (containerSettingsTab == 0) {
+            LinearLayout general = settingsGroup("Container", "Basic environment and Wine setup");
+            addSettingRow(general, "Name", cfg.name, () -> renameContainer(cfg));
+            addSettingRow(general, "Screen size", cfg.width + " × " + cfg.height, () -> showResolutionPicker(cfg));
+            addSettingRow(general, "Wine runtime", runtimeAssignmentLabel(cfg), () -> assignRuntimeToContainer(cfg));
+            String prefixState;
+            try { prefixState = WinePrefixManager.STATE_READY.equals(WinePrefixManager.getState(this, cfg)) ? "Initialized" : "Not initialized"; }
+            catch (Exception error) { prefixState = "Unavailable"; }
+            addSettingRow(general, "Wine prefix", prefixState, () -> initializeWinePrefix(cfg));
+            addCard(containerArea, general, 10);
+        } else if (containerSettingsTab == 1) {
+            LinearLayout graphics = settingsGroup("Graphics", "Display backend configuration");
+            addSettingRow(graphics, "Renderer", "software".equals(cfg.graphicsBackend) ? "Software fallback" : "Automatic", () -> showGraphicsRendererPicker(cfg));
+            TextView note = muted("Only the available renderer choices are shown. Mali Vulkan and Direct3D translation are not yet validated in this build.", 11);
+            LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
+            noteParams.topMargin = dp(7);
+            graphics.addView(note, noteParams);
+            addCard(containerArea, graphics, 10);
+        } else if (containerSettingsTab == 2) {
+            LinearLayout advanced = settingsGroup("Performance and environment", "Box64 runtime preferences");
+            addSettingRow(advanced, "Box64 preset", cfg.box64Preset, () -> showBox64PresetPicker(cfg));
+            addSettingRow(advanced, "Environment variables", cfg.environmentMap().size() + " custom overrides", () -> showEnvironmentVariablesEditor(cfg));
+            Button delete = button("DELETE CONTAINER", () -> deleteContainer(cfg));
+            delete.setBackground(shape(0xFF7A3038, 12));
+            LinearLayout.LayoutParams deleteParams = new LinearLayout.LayoutParams(-1, -2);
+            deleteParams.topMargin = dp(14);
+            advanced.addView(delete, deleteParams);
+            addCard(containerArea, advanced, 10);
+        } else {
+            LinearLayout games = settingsGroup("Windows games", "Import and launch applications in this container");
+            addSettingRow(games, "Import game folder", "Copy a complete game directory", () -> selectWindowsGameFolder(cfg));
+            addSettingRow(games, "Select Windows EXE", "Choose one executable", () -> selectWindowsGame(cfg));
+            addSettingRow(games, "Installed games", "Browse this container's game list", () -> showInstalledGames(cfg));
+            addCard(containerArea, games, 10);
+        }
     }
 
     private LinearLayout settingsGroup(String title, String subtitle) {
