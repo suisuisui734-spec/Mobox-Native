@@ -36,13 +36,26 @@ jobs:
           java -version
           gradle --version
           sdkmanager --list_installed
+      - name: Download pinned Wine 11 runtime for bundled APK
+        run: |
+          mkdir -p app/src/bundled/assets
+          curl --fail --location --retry 4 --retry-all-errors \
+            "https://github.com/suisuisui734-spec/Mobox-Native/releases/download/v0.1.0/mobox-native-full-arm64-wine11.tar.zst" \
+            --output app/src/bundled/assets/mobox-native-full-arm64-wine11.tar.zst
+          echo "5f368114a033800502fa39ba23f09e450faabcef93f863b6d441721307f14f1f  app/src/bundled/assets/mobox-native-full-arm64-wine11.tar.zst" | sha256sum --check
       - name: Run unit tests
-        run: gradle --no-daemon :app:testDebugUnitTest
-      - name: Build debug APK and JNI library
-        run: gradle --no-daemon :app:assembleDebug
-      - name: Upload debug APK
+        run: gradle --no-daemon :app:testOnlineDebugUnitTest :app:testBundledDebugUnitTest
+      - name: Build online and bundled debug APKs
+        run: gradle --no-daemon :app:assembleOnlineDebug :app:assembleBundledDebug
+      - name: Upload online APK
         uses: actions/upload-artifact@v4
         with:
-          name: mobox-native-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: mobox-native-online-debug
+          path: app/build/outputs/apk/online/debug/*.apk
+          if-no-files-found: error
+      - name: Upload bundled APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobox-native-bundled-debug
+          path: app/build/outputs/apk/bundled/debug/*.apk
           if-no-files-found: error
