@@ -36,6 +36,23 @@ public class WineProcessSupervisorTest {
         assertEquals("2003", environment.get("MESA_EXTENSION_MAX_YEAR"));
     }
 
+    @Test public void wined3dProfileForcesWineBuiltinDirect3dDlls() {
+        ContainerConfig config = new ContainerConfig("12345678-1234-1234-1234-123456789abc",
+                "Game", "", "wined3d", 1280, 720);
+        java.util.Map<String, String> environment = new java.util.HashMap<>();
+        WineProcessSupervisor.applyContainerSettings(environment, config);
+        assertEquals("d3d8,d3d9,d3d10,d3d10core,d3d11,dxgi=b",
+                environment.get("WINEDLLOVERRIDES"));
+    }
+
+    @Test public void automaticGraphicsProfileDoesNotForceDllOverrides() {
+        ContainerConfig config = new ContainerConfig("12345678-1234-1234-1234-123456789abc",
+                "Game", "", "auto", 1280, 720);
+        java.util.Map<String, String> environment = new java.util.HashMap<>();
+        WineProcessSupervisor.applyContainerSettings(environment, config);
+        assertFalse(environment.containsKey("WINEDLLOVERRIDES"));
+    }
+
     @Test public void winebootUsesItsDedicatedWineCommandAlias() {
         List<String> command = WineProcessSupervisor.buildGuestCommand(
                 java.util.Arrays.asList("wineboot", "-u"));
