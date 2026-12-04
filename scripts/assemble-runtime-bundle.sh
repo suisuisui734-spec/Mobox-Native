@@ -1,5 +1,5 @@
-# Runtime packaging pipeline: keep this script as the single source of bundle assembly behavior.
 #!/usr/bin/env bash
+# Runtime packaging pipeline: keep this script as the single source of bundle assembly behavior.
 set -euo pipefail
 
 PROOT_ARCHIVE="${1:?usage: assemble-runtime-bundle.sh proot.tar.zst box64-rootfs.tar.zst wine-rootfs.tar.zst output.tar.zst}"
