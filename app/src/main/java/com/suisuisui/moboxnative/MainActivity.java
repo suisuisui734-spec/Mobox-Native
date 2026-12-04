@@ -554,7 +554,7 @@ public final class MainActivity extends Activity {
         EngineStatus.Report report = EngineStatus.inspect(this);
         if (!report.ready()) {
             new AlertDialog.Builder(this).setTitle("Game launch prerequisites missing")
-                .setMessage("The game library is visible, but launching is disabled until every engine check passes.\n\n"
+                .setMessage("The game library is visible, but runtime launch prerequisites must pass before a launch attempt.\n\n"
                     + report.detail)
                 .setPositiveButton("OK", null).show();
             return;
