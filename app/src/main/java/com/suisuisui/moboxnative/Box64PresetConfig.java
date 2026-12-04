@@ -47,6 +47,8 @@ public final class Box64PresetConfig {
             env.put("BOX64_DYNAREC_STRONGMEM", "2");
             env.put("BOX64_DYNAREC_WAIT", "0");
             env.put("BOX64_DYNAREC_WEAKBARRIER", "0");
+        } else if (CONSERVATIVE.equals(id)) {
+            env.put("BOX64_DYNAREC_FASTNAN", "0");
         } else if (INTERMEDIATE.equals(id)) {
             env.put("BOX64_DYNAREC_BIGBLOCK", "2");
             env.put("BOX64_DYNAREC_STRONGMEM", "0");
