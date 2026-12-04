@@ -22,7 +22,8 @@ public class PRootLauncherTest {
         assertTrue(args.contains(root.getCanonicalPath()));
         assertTrue(args.contains("/home/user"));
         assertTrue(args.contains("VALUE=a b"));
-        assertEquals("--",args.get(args.indexOf("/proc")+1));
+        assertEquals("/usr/bin/env",args.get(args.indexOf("/proc")+1));
+        assertFalse(args.contains("--"));
     }
 
     @Test public void addsExplicitBindMountsWithoutShellParsing() throws Exception {
