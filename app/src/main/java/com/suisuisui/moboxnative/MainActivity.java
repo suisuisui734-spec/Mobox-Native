@@ -751,7 +751,8 @@ public final class MainActivity extends Activity {
                             .setMessage("Container settings were saved, but Wine prefix initialization failed. Retry it from the Wine tab.\\n\\n" + failure)
                             .setPositiveButton("OK", null).show();
                     else Toast.makeText(this, "Container created. Install Wine 11 to initialize its prefix.", Toast.LENGTH_LONG).show();
-                    currentPage = 0;
+                    showMainPage(0);
+                    selectedContainerId = result.id;
                     refreshContainers();
                 });
             } catch (Exception error) {
