@@ -136,6 +136,9 @@ final class EmbeddedX11Display implements SurfaceHolder.Callback, AutoCloseable 
             MapEnvironment.put(builder, "MAGICDESK_X11_EXECUTOR", activity.getPackageName());
             MapEnvironment.put(builder, "MAGICDESK_X11_CONTENT_DIR", new File(directory, "content").getAbsolutePath());
             MapEnvironment.put(builder, "MAGICDESK_X11_SHARED_FILES", "0");
+            MapEnvironment.put(builder, "MAGICDESK_X11_DISABLE_VULKAN_COPY", "0");
+            MapEnvironment.put(builder, "MAGICDESK_X11_XSETTINGS", "1");
+            MapEnvironment.put(builder, "MAGICDESK_X11_HOST_WM", "1");
             MapEnvironment.put(builder, "MAGICDESK_X11_SESSION", id);
             MapEnvironment.put(builder, "MAGICDESK_X11_TOKEN", token);
             MapEnvironment.put(builder, "TMPDIR", directory.getAbsolutePath());
