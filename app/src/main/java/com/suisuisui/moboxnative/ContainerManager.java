@@ -136,14 +136,19 @@ public final class ContainerManager {
             @Override public java.nio.file.FileVisitResult visitFile(
                     java.nio.file.Path file, java.nio.file.attribute.BasicFileAttributes attrs)
                     throws java.io.IOException {
-                if (java.nio.file.Files.isSymbolicLink(file) || !attrs.isRegularFile())
-                    throw new java.io.IOException("Container contains an unsupported special file");
                 java.nio.file.Path relative = sourcePath.relativize(file);
                 java.nio.file.Path destination = target.toPath().resolve(relative).normalize();
                 if (!destination.startsWith(target.toPath()))
                     throw new java.io.IOException("Container copy path escapes destination");
-                java.nio.file.Files.copy(file, destination,
-                        java.nio.file.StandardCopyOption.COPY_ATTRIBUTES);
+                if (java.nio.file.Files.isSymbolicLink(file)) {
+                    // Preserve Wine's dosdevices and prefix links without following their targets.
+                    java.nio.file.Files.createSymbolicLink(destination, java.nio.file.Files.readSymbolicLink(file));
+                } else if (attrs.isRegularFile()) {
+                    java.nio.file.Files.copy(file, destination,
+                            java.nio.file.StandardCopyOption.COPY_ATTRIBUTES);
+                } else {
+                    throw new java.io.IOException("Container contains an unsupported special file");
+                }
                 return java.nio.file.FileVisitResult.CONTINUE;
             }
         });
@@ -167,8 +172,26 @@ public final class ContainerManager {
     }
 
     private static boolean deleteTree(File f) {
-        File[] children=f.listFiles();
-        if(children!=null) for(File child:children) if(!deleteTree(child)) return false;
-        return !f.exists() || f.delete();
+        if (f == null || !f.exists()) return true;
+        try {
+            java.nio.file.Path target = f.toPath();
+            java.nio.file.Files.walkFileTree(target, new java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
+                @Override public java.nio.file.FileVisitResult visitFile(
+                        java.nio.file.Path file, java.nio.file.attribute.BasicFileAttributes attrs)
+                        throws java.io.IOException {
+                    java.nio.file.Files.deleteIfExists(file);
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+                @Override public java.nio.file.FileVisitResult postVisitDirectory(
+                        java.nio.file.Path directory, java.io.IOException error) throws java.io.IOException {
+                    if (error != null) throw error;
+                    java.nio.file.Files.deleteIfExists(directory);
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+            });
+            return !f.exists();
+        } catch (java.io.IOException error) {
+            return false;
+        }
     }
 }
