@@ -183,6 +183,8 @@ public final class WineProcessSupervisor {
                 guestWorkingDirectory,binds,buildGuestCommand(wineArguments));
 
         ProcessBuilder builder=new ProcessBuilder(command).redirectErrorStream(true);
+        PRootLauncher.configureHostEnvironment(builder,
+                new File(context.getDir("proot-tmp", Context.MODE_PRIVATE), container.id));
         if(outputLog!=null) builder.redirectOutput(outputLog);
         Map<String,String> env=builder.environment();
         env.put("HOME","/container/home");
