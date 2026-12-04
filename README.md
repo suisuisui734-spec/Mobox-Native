@@ -34,6 +34,8 @@ The container supports two implemented graphics profiles: `auto` (leave Wine's p
 - Online and bundled APK variants.
 - Runtime archive download/import, digest verification, bounded extraction, manifest and ELF checks.
 - Java PRoot argument-vector builder, Wine prefix initialization flow and Wine process supervisor.
+- Runtime preflight validates the Wineboot PE32+ x86_64 launcher in addition to PRoot, Box64 and Wine ELF files.
+- A Wine prefix is marked ready only after `system.reg`, `user.reg`, `userdef.reg`, and `drive_c/windows` are present; stale readiness markers are rejected.
 - Device-side command smoke test attempting PRoot guest shell, Box64 `--version`, and Wine `--version`.
 - JNI Android-host Vulkan diagnostics (GPU identity, API/driver version, graphics-queue visibility, BC/ETC2/ASTC texture-compression features, swapchain, maintenance5, descriptor-indexing API/extension visibility, robustness2 and push-descriptor extension visibility. Descriptor-indexing feature bits are not yet queried). These are host-side observations, not guest Vulkan support certification.
 - Per-container WineD3D profile that applies built-in D3D8/9/10/11 and DXGI DLL overrides to the Wine process; Automatic leaves existing prefix DLL load order unchanged.
