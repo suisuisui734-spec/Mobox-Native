@@ -362,8 +362,9 @@ public final class MainActivity extends Activity {
         addComponentStatus(components, "Wine 11", bundle != null && bundle.wine64().isFile());
         addComponentStatus(components, "Embedded X11 display", true);
         addComponentStatus(components, "PipeWire / AAudio host", true);
-        addComponentStatus(components, "DXVK / VKD3D", false);
-        TextView componentNote = muted("WineD3D is available through Wine's built-in Direct3D DLLs. DXVK/VKD3D are intentionally unavailable until a guest Vulkan driver bridge and their Vulkan requirements are verified; Android host Vulkan detection alone is not enough.", 10);
+        addComponentStatus(components, "WineD3D (built-in)", bundle != null && bundle.wine64().isFile());
+        addComponentStatus(components, "DXVK / VKD3D (guest Vulkan)", false);
+        TextView componentNote = muted("WineD3D selects Wine's built-in Direct3D DLLs. DXVK/VKD3D remain unavailable until a compatible x86_64 guest Vulkan bridge and required Mali features are verified; Android host Vulkan detection alone is not enough.", 10);
         LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
         noteParams.topMargin = dp(7);
         components.addView(componentNote, noteParams);
