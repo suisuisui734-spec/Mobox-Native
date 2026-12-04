@@ -231,7 +231,7 @@ public final class MainActivity extends Activity {
         libraryTop.addView(experimental);
         library.addView(libraryTop);
         TextView libraryDesc = muted(
-            "Prepare a container and Wine prefix. Game launch stays locked until runtime, display, graphics, input and audio are validated.",
+            "Choose a container and Windows .exe to try an experimental embedded-X11 session. Direct3D translation, gamepad mapping and audio are not yet validated.",
             12);
         libraryDesc.setLineSpacing(dp(2), 1f);
         LinearLayout.LayoutParams libraryDescParams = new LinearLayout.LayoutParams(-1, -2);
@@ -612,7 +612,7 @@ public final class MainActivity extends Activity {
         EngineStatus.Report report = EngineStatus.inspect(this);
         if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_IMPLEMENTED) {
             new AlertDialog.Builder(this).setTitle("Windows game launch is not ready")
-                .setMessage("Runtime execution, Android game display, graphics translation, input and audio must be validated first.\n\n"
+                .setMessage("The runtime command smoke test and embedded X11 display integration must pass before an experimental launch. Direct3D translation, gamepad mapping and audio are still unvalidated.\n\n"
                     + report.detail + "\nRuntime command self-test: "
                     + (runtimeSmokePassed ? "passed" : "not passed")
                     + "\nGame display backend: "
