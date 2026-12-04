@@ -111,6 +111,8 @@ public final class RuntimeSmokeTest {
         }
 
         List<PRootLauncher.BindMount> binds = Arrays.asList(
+                new PRootLauncher.BindMount(new File("/system"), "/system"),
+                new PRootLauncher.BindMount(new File("/apex"), "/apex"),
                 new PRootLauncher.BindMount(bundle.wineRoot(), "/wine-rootfs"),
                 new PRootLauncher.BindMount(bundle.box64(), "/usr/local/bin/box64"));
 
