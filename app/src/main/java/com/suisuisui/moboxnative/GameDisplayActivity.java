@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.SurfaceView;
@@ -35,6 +36,7 @@ public final class GameDisplayActivity extends Activity {
     private SurfaceView surface;
     private LinearLayout touchControls;
     private final Set<Integer> virtualKeysDown = new HashSet<>();
+    private final Set<Integer> gamepadAxisKeysDown = new HashSet<>();
     private EmbeddedX11Display display;
     private final Object processLock = new Object();
     private volatile Process gameProcess;
@@ -322,9 +324,57 @@ public final class GameDisplayActivity extends Activity {
         }
     }
 
+    private static boolean isGamepadSource(int source) {
+        return (source & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                || (source & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+    }
+
+    private float centeredAxis(MotionEvent event, int axis) {
+        InputDevice device = event.getDevice();
+        if (device == null) return 0f;
+        InputDevice.MotionRange range = device.getMotionRange(axis, event.getSource());
+        if (range == null) return 0f;
+        float value = event.getAxisValue(axis);
+        float deadZone = Math.max(0.25f, range.getFlat());
+        return Math.abs(value) < deadZone ? 0f : value;
+    }
+
+    private void updateGamepadAxisKeys(Set<Integer> next) {
+        for (int key : new HashSet<>(gamepadAxisKeysDown)) {
+            if (!next.contains(key)) sendVirtualKey(key, false);
+        }
+        for (int key : next) {
+            if (!gamepadAxisKeysDown.contains(key)) sendVirtualKey(key, true);
+        }
+        gamepadAxisKeysDown.clear();
+        gamepadAxisKeysDown.addAll(next);
+    }
+
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (display != null && isGamepadSource(event.getSource())
+                && event.getActionMasked() == MotionEvent.ACTION_MOVE) {
+            Set<Integer> next = GamepadKeyMapper.axisKeys(
+                    centeredAxis(event, MotionEvent.AXIS_X),
+                    centeredAxis(event, MotionEvent.AXIS_Y),
+                    centeredAxis(event, MotionEvent.AXIS_HAT_X),
+                    centeredAxis(event, MotionEvent.AXIS_HAT_Y), 0.25f);
+            updateGamepadAxisKeys(next);
+            return true;
+        }
+        return super.dispatchGenericMotionEvent(event);
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         EmbeddedX11Display current = display;
         if (current != null && event.getKeyCode() != KeyEvent.KEYCODE_BACK) {
+            if (isGamepadSource(event.getSource())) {
+                int mapped = GamepadKeyMapper.keyForButton(event.getKeyCode());
+                if (mapped != KeyEvent.KEYCODE_UNKNOWN) {
+                    if (event.getAction() == KeyEvent.ACTION_DOWN) sendVirtualKey(mapped, true);
+                    else if (event.getAction() == KeyEvent.ACTION_UP) sendVirtualKey(mapped, false);
+                    return true;
+                }
+            }
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
                 current.key(event.getKeyCode(), event.getScanCode(), true);
                 return true;
@@ -355,6 +405,11 @@ public final class GameDisplayActivity extends Activity {
                 .setPositiveButton("Close", (dialog, which) -> finish())
                 .setOnCancelListener(dialog -> finish())
                 .show();
+    }
+
+    @Override protected void onPause() {
+        releaseVirtualKeys();
+        super.onPause();
     }
 
     @Override protected void onDestroy() {
