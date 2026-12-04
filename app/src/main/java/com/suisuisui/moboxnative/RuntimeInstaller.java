@@ -16,6 +16,7 @@ public final class RuntimeInstaller {
     public static File install(Context context, RuntimeCatalog.PackageEntry entry) throws Exception {
         File archive=RuntimeManager.downloadAndVerify(context,entry);
         File root=RuntimeManager.extractVerified(context,entry);
+        try {
         if (WineRuntimeManager.RUNTIME_ID.equals(entry.id)) {
             File wine=new File(root,"usr/lib/wine/wine64");
             File manifest=new File(root,"mobox-runtime.json");
@@ -45,10 +46,21 @@ public final class RuntimeInstaller {
                 throw new IllegalStateException("Runtime ELF architecture validation failed");
             }
         }
+        } catch(Exception validationError) {
+            deleteTree(root);
+            throw validationError;
+        }
         File marker=new File(root,".mobox-installed");
         if (!marker.createNewFile() && !marker.isFile())
             throw new IllegalStateException("Cannot finalize runtime installation");
         return root;
+    }
+
+    private static void deleteTree(File file) {
+        if(file==null || !file.exists()) return;
+        File[] children=file.listFiles();
+        if(children!=null) for(File child:children) deleteTree(child);
+        file.delete();
     }
 
     public static boolean isInstalled(Context context, RuntimeCatalog.PackageEntry entry) {
