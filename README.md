@@ -33,7 +33,7 @@ The container model accepts only the `auto` graphics profile until a real backen
 - Android host EGL/OpenGL ES pbuffer probe (vendor, renderer and GLES version); this does not claim guest desktop OpenGL/GLX support.
 - Bounded process-tree termination for the PRoot game process and embedded X11 app_process session.
 - Embedded X11 server source integration from a pinned GPL-3.0 source submodule.
-- Experimental X11 session bridge: app_process launch, session/authentication handshake, X11 connection, Android `SurfaceView`, per-container resolution, Xauthority/socket bind mounts, direct touch/keyboard forwarding, and a basic optional on-screen WASD/action-key overlay.
+- Experimental X11 session bridge: app_process launch, session/authentication handshake, X11 connection, Android `SurfaceView`, per-container resolution, Xauthority/socket bind mounts, direct touch/keyboard forwarding, a basic optional on-screen WASD/action-key overlay, and a basic physical gamepad-to-keyboard fallback (left stick/D-pad plus common face/shoulder buttons). This is not XInput/DirectInput emulation.
 - Game EXEs launch with the containing folder as Wine's working directory, so relative DLL and game-data lookups have the correct base path.
 - In-app display of open-source license notices.
 
@@ -44,7 +44,7 @@ The container model accepts only the `auto` graphics profile until a real backen
 - The embedded X11 renderer is not a Direct3D translation layer. WineD3D/OpenGL or DXVK/Vulkan must be integrated and validated separately.
 - VKD3D-Proton/Direct3D 12 has not been integrated or validated.
 - The Mali Vulkan driver and required extensions must be measured on the target phone. Turnip is not a generic Mali driver.
-- Audio routing, full XInput/DirectInput gamepad and analog-stick mapping, haptics, and robust window focus management remain incomplete. The touch overlay still maps a limited set of controls to keyboard events.
+- Audio routing, native XInput/DirectInput gamepad interfaces, controller configuration, haptics, and robust window focus management remain incomplete. Basic physical controllers can be mapped to keyboard events for games that support keyboard controls.
 - Frame pacing, memory pressure, thermal behavior, and a real Windows game compatibility matrix have not been measured.
 
 The app keeps game launching experimental and requires runtime preflight. A successful APK build, Vulkan enumeration, or runtime command smoke test is not a successful game test.

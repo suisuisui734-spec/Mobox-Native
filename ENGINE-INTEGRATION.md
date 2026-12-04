@@ -17,6 +17,7 @@
 - Wine starts with the selected executable's directory as PRoot working directory; relative path traversal is rejected.
 - Embedded X11 screen dimensions follow the container's configured resolution.
 - Game display includes an optional basic overlay mapping WASD, E/Q, Space, Shift, Ctrl and Tab touch buttons to X11 keyboard events; active virtual keys are released on teardown.
+- A basic physical gamepad fallback maps left-stick/D-pad movement and common face/shoulder buttons to keyboard events, with dead-zone handling and release on Activity pause. This is not native XInput or DirectInput.
 - In-app open-source license notice display.
 
 ## Not yet proven or still missing
@@ -27,7 +28,7 @@
 - Embedded X11 server startup, Binder authentication, display number allocation, socket path, and Surface presentation need physical-device validation.
 - The embedded X11 renderer is not Wine's Direct3D backend. There is no validated WineD3D/OpenGL or DXVK/Vulkan graphics translation path yet.
 - VKD3D-Proton/Direct3D 12 support is not integrated.
-- Audio routing, full gamepad/XInput/DirectInput axes and triggers, haptics, and suspend/resume remain incomplete. The current overlay is keyboard emulation, not a virtual gamepad.
+- Audio routing, native XInput/DirectInput devices, remappable controller profiles, haptics, and suspend/resume remain incomplete. The current controller support is a keyboard fallback for games that accept keyboard input.
 - Game and X11 shutdown now attempts bounded descendant termination via the owning process PID; this still needs stress testing on Android to catch orphan processes.
 - No compatibility list, benchmark, FPS/frame-pacing, thermal, or memory results exist for the Infinix Hot 50 4G.
 

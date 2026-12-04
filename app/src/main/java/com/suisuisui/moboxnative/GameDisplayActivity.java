@@ -290,6 +290,7 @@ public final class GameDisplayActivity extends Activity {
             for (int keyCode : new HashSet<>(virtualKeysDown)) current.key(keyCode, 0, false);
         }
         virtualKeysDown.clear();
+        gamepadAxisKeysDown.clear();
     }
 
     private boolean onGameTouch(View view, MotionEvent event) {
@@ -333,6 +334,7 @@ public final class GameDisplayActivity extends Activity {
         InputDevice device = event.getDevice();
         if (device == null) return 0f;
         InputDevice.MotionRange range = device.getMotionRange(axis, event.getSource());
+        if (range == null) range = device.getMotionRange(axis, InputDevice.SOURCE_JOYSTICK);
         if (range == null) return 0f;
         float value = event.getAxisValue(axis);
         float deadZone = Math.max(0.25f, range.getFlat());
