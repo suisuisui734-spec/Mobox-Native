@@ -48,6 +48,20 @@ jobs:
           echo "Downloaded runtime SHA-256: $ACTUAL_SHA256"
           EXPECTED_SHA256="5f368114a033800502fa39ba23f09f450faabcef93f863b6d441721307f14f1f"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
+      - name: Stage Android-executable PRoot and Box64 from the pinned runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zstd binutils
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          tar --zstd -xOf app/src/bundled/assets/mobox-native-full-arm64-wine11.tar.zst bin/proot \
+            > app/src/main/jniLibs/arm64-v8a/libproot.so
+          tar --zstd -xOf app/src/bundled/assets/mobox-native-full-arm64-wine11.tar.zst linux-rootfs/usr/local/bin/box64 \
+            > app/src/main/jniLibs/arm64-v8a/libbox64.so
+          chmod 0755 app/src/main/jniLibs/arm64-v8a/libproot.so app/src/main/jniLibs/arm64-v8a/libbox64.so
+          readelf -h app/src/main/jniLibs/arm64-v8a/libproot.so | grep -Eq 'Machine:.*AArch64'
+          readelf -h app/src/main/jniLibs/arm64-v8a/libbox64.so | grep -Eq 'Machine:.*AArch64'
+          test -s app/src/main/jniLibs/arm64-v8a/libproot.so
+          test -s app/src/main/jniLibs/arm64-v8a/libbox64.so
       - name: Align pinned X11 libraries with stable Android API 36
         run: |
           sed -i 's/compileSdk 37/compileSdk 36/' \
