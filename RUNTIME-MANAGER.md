@@ -1,6 +1,6 @@
-# Online Runtime Manager
+# Runtime and Component Manager
 
-The Android app reads the versioned JSON catalog from this repository's raw HTTPS endpoint. Each catalog item must include:
+The Android app reads the versioned JSON catalog from this repository's raw HTTPS endpoint. The APK-bundled System Core is not downloaded by this manager. Wine 11 is a separate runtime package and is installed under the app-private runtime store. Each catalog item must include:
 
 - `id`: stable package identifier (letters, digits, dot, underscore, hyphen)
 - `version`: package version using the same safe identifier rules
@@ -23,4 +23,8 @@ This package is a **Linux userspace + Box64 component only**. It does not contai
 
 ## Current limitations
 
-The catalog remains empty until a complete runtime package and its immutable public download URL, exact size, digest, source revisions, and redistribution licenses are verified. TAR.ZST extraction does not make a Linux userspace runnable: this app still does not execute extracted binaries, initialize Wine prefixes, or launch Windows games. Hard links, device nodes and FIFOs are deliberately rejected.
+The catalog remains empty until the standalone Wine 11 runtime package has an immutable public download URL, exact size, digest, source revisions, and redistribution licenses independently verified. The current CI artifact is temporary and must not be treated as a permanent runtime URL. TAR.ZST extraction does not make a Linux userspace runnable: this app still does not execute extracted binaries, initialize Wine prefixes, or launch Windows games. Hard links, device nodes and FIFOs are deliberately rejected.
+
+## System Core versus runtime packages
+
+System Core is embedded in the single APK and initialized on first launch. It contains Android ARM64 PRoot, the ARM64/glibc Linux userspace and Box64. Wine 11 is excluded from System Core and installed separately. Alternative Box64, DXVK, VKD3D and Proton packages must be added to a verified component catalog before the UI offers them as downloadable choices.
