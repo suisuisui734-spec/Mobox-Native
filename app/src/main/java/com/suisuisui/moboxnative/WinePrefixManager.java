@@ -13,6 +13,7 @@ public final class WinePrefixManager {
     public static final String STATE_PENDING="pending_wine_initialization";
     public static final String STATE_READY="ready";
     private static final long INITIALIZATION_TIMEOUT_SECONDS=180;
+    private static final String READY_MARKER_CONTENT = "wine-prefix-v1";
 
     public static File prefixDirectory(Context context,ContainerConfig config) throws Exception {
         File base=new File(new File(context.getFilesDir(),"containers"),config.id).getCanonicalFile();
@@ -23,8 +24,7 @@ public final class WinePrefixManager {
     }
 
     public static String getState(Context context,ContainerConfig config) throws Exception {
-        File marker=new File(prefixDirectory(context,config),".wine-prefix-ready");
-        return marker.isFile()?STATE_READY:STATE_PENDING;
+        return hasValidReadyMarker(prefixDirectory(context,config)) ? STATE_READY : STATE_PENDING;
     }
 
     /** Runs Box64 -> Wine 11 -> wineboot -u and verifies the registry hive before marking ready. */
@@ -36,6 +36,9 @@ public final class WinePrefixManager {
         }
         File prefix=prefixDirectory(context,config);
         if(STATE_READY.equals(getState(context,config))) return;
+        File staleMarker=new File(prefix,".wine-prefix-ready");
+        if(staleMarker.exists() && !staleMarker.delete())
+            throw new IllegalStateException("Cannot clear an invalid Wine prefix readiness marker");
 
         RuntimeBundle bundle=RuntimeBundle.find(context);
         if(bundle==null || !bundle.proot().canExecute() || !bundle.box64().canExecute()
@@ -64,8 +67,8 @@ public final class WinePrefixManager {
         if(process.exitValue()!=0)
             throw new IllegalStateException("wineboot exited with code "+process.exitValue()
                     +"; log: "+log.getAbsolutePath()+"\n\nLast output:\n"+readLogTail(log));
-        if(!new File(prefix,"system.reg").isFile())
-            throw new IllegalStateException("wineboot finished without creating system.reg; log: "
+        if(!hasInitializedPrefixLayout(prefix))
+            throw new IllegalStateException("wineboot exited successfully but the prefix registry hives or Windows directory are incomplete; log: "
                     +log.getAbsolutePath()+"\n\nLast output:\n"+readLogTail(log));
 
         markReadyForNativeInitializer(prefix);
@@ -90,10 +93,32 @@ public final class WinePrefixManager {
         return tail.isEmpty() ? "wineboot produced no output." : String.join("\n", tail);
     }
 
+    static boolean hasInitializedPrefixLayout(File prefix) {
+        if (prefix == null || !prefix.isDirectory()) return false;
+        for (String hive : new String[] {"system.reg", "user.reg", "userdef.reg"}) {
+            File file = new File(prefix, hive);
+            if (!file.isFile() || file.length() == 0L) return false;
+        }
+        return new File(prefix, "drive_c/windows").isDirectory();
+    }
+
+    static boolean hasValidReadyMarker(File prefix) {
+        if (!hasInitializedPrefixLayout(prefix)) return false;
+        File marker = new File(prefix, ".wine-prefix-ready");
+        if (!marker.isFile() || marker.length() > 64) return false;
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.FileReader(marker))) {
+            return READY_MARKER_CONTENT.equals(reader.readLine()) && reader.readLine() == null;
+        } catch (java.io.IOException ignored) {
+            return false;
+        }
+    }
+
     static void markReadyForNativeInitializer(File prefix) throws Exception {
+        if (!hasInitializedPrefixLayout(prefix))
+            throw new IllegalStateException("Cannot mark an incomplete Wine prefix as ready");
         File marker=new File(prefix,".wine-prefix-ready");
         try(java.io.FileOutputStream out=new java.io.FileOutputStream(marker,false)) {
-            out.write("wine-prefix-v1\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            out.write((READY_MARKER_CONTENT + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
             out.getFD().sync();
         }
     }
