@@ -83,7 +83,7 @@ public final class EngineStatus {
                     : "composite runtime layout found; ")
                 + (proot ? "Android ARM64 PRoot ELF and execute permission valid; "
                          : "Android ARM64 PRoot missing, invalid, or not executable; ")
-                + (box64 ? "glibc AArch64 Box64 ELF and execute permission valid; "
+                + (box64 ? "Android/Bionic AArch64 Box64 ELF and execute permission valid; "
                          : "glibc AArch64 Box64 missing, invalid, or not executable; ")
                 + (wine ? "Wine ELF and execute permission valid; "
                         : "Wine executable missing, invalid, or not executable; ")
