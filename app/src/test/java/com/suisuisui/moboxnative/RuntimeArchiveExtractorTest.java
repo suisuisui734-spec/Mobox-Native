@@ -121,7 +121,7 @@ public class RuntimeArchiveExtractorTest {
             out.closeArchiveEntry();
 
             byte[] data = "resolved-through-real-parent".getBytes("UTF-8");
-            TarArchiveEntry target = new TarArchiveEntry("cache/current");
+            TarArchiveEntry target = new TarArchiveEntry("usr/cache/current");
             target.setSize(data.length);
             target.setMode(0644);
             out.putArchiveEntry(target);
@@ -153,7 +153,7 @@ public class RuntimeArchiveExtractorTest {
         Path nestedLink = new File(root, "usr/var/lib/current").toPath();
         assertTrue(Files.isSymbolicLink(alias));
         assertTrue(Files.isSymbolicLink(nestedLink));
-        assertEquals("../../../cache/current", Files.readSymbolicLink(nestedLink).toString());
+        assertEquals("../../cache/current", Files.readSymbolicLink(nestedLink).toString());
         assertEquals("resolved-through-real-parent", new String(
                 Files.readAllBytes(new File(root, "var/lib/current").toPath()), "UTF-8"));
     }
