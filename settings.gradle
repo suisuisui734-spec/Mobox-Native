@@ -14,3 +14,8 @@ dependencyResolutionManagement {
 }
 rootProject.name = "MoboxNative"
 include(":app")
+
+// Pinned GPL-3.0 embedded X11 engine and its Android graphics host modules.
+include(':hosted-runtime', ':x11-runtime')
+project(':hosted-runtime').projectDir = file('third_party/magicdesk-source/hosted-runtime')
+project(':x11-runtime').projectDir = file('third_party/magicdesk-source/x11-runtime')
