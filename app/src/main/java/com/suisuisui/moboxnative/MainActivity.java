@@ -1152,6 +1152,14 @@ public final class MainActivity extends Activity {
 
     private void launchDesktopMode(ContainerConfig cfg) {
         if (isFinishing()) return;
+        ProgressDialog progress = new ProgressDialog(this);
+        progress.setTitle("Windows desktop");
+        progress.setMessage("Preparing Wine 11 environment…");
+        progress.setIndeterminate(true);
+        progress.setCancelable(false);
+        progress.setCanceledOnTouchOutside(false);
+        progress.show();
+
         worker.execute(() -> {
             try {
                 ContainerConfig current = ContainerManager.open(this, cfg.id);
@@ -1162,18 +1170,28 @@ public final class MainActivity extends Activity {
                     throw new IllegalStateException("The verified Wine 11 runtime is not installed.");
                 }
                 if (!WinePrefixManager.STATE_READY.equals(WinePrefixManager.getState(this, current))) {
-                    throw new IllegalStateException("Initialize the Wine prefix first, then open Desktop Mode.");
+                    runOnUiThread(() -> {
+                        if (progress.isShowing()) progress.setMessage("Initializing Wine 11 prefix for this container…");
+                    });
+                    WinePrefixManager.initialize(this, current);
+                }
+                if (!WinePrefixManager.STATE_READY.equals(WinePrefixManager.getState(this, current))) {
+                    throw new IllegalStateException("Wine prefix initialization did not produce a ready prefix.");
                 }
                 Intent desktop = new Intent(this, DesktopModeActivity.class);
                 desktop.putExtra(DesktopModeActivity.EXTRA_CONTAINER_ID, current.id);
                 runOnUiThread(() -> {
+                    if (progress.isShowing()) progress.dismiss();
                     if (!isFinishing()) startActivity(desktop);
                 });
             } catch (Exception error) {
+                String detail = error.getMessage() == null
+                        ? error.getClass().getSimpleName() : error.getMessage();
                 runOnUiThread(() -> {
+                    if (progress.isShowing()) progress.dismiss();
                     if (!isFinishing()) new AlertDialog.Builder(this)
-                            .setTitle("Desktop Mode unavailable")
-                            .setMessage(error.getMessage())
+                            .setTitle("Wine setup failed")
+                            .setMessage(detail)
                             .setPositiveButton("OK", null)
                             .show();
                 });
