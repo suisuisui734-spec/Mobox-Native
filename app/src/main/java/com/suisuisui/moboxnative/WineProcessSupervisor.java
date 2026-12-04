@@ -51,11 +51,17 @@ public final class WineProcessSupervisor {
     static Process startWineCommand(Context context,ContainerConfig container,
                                     List<String> wineArguments) throws Exception {
         File containerRoot=new File(new File(context.getFilesDir(),"containers"),container.id).getCanonicalFile();
-        return startWineCommand(context,container,containerRoot,wineArguments);
+        return startWineCommand(context,container,containerRoot,wineArguments,null);
+    }
+
+    static Process startWineCommand(Context context,ContainerConfig container,
+                                    List<String> wineArguments,File outputLog) throws Exception {
+        File containerRoot=new File(new File(context.getFilesDir(),"containers"),container.id).getCanonicalFile();
+        return startWineCommand(context,container,containerRoot,wineArguments,outputLog);
     }
 
     private static Process startWineCommand(Context context,ContainerConfig container,File containerRoot,
-                                            List<String> wineArguments) throws Exception {
+                                            List<String> wineArguments,File outputLog) throws Exception {
         if(container==null) throw new IllegalArgumentException("Container is required");
         if(!RuntimeBundle.RUNTIME_ID.equals(container.runtimeId))
             throw new IllegalStateException("Container is not assigned to the Wine 11 composite runtime");
@@ -81,6 +87,7 @@ public final class WineProcessSupervisor {
                 "/container",binds,buildGuestCommand(wineArguments));
 
         ProcessBuilder builder=new ProcessBuilder(command).redirectErrorStream(true);
+        if(outputLog!=null) builder.redirectOutput(outputLog);
         Map<String,String> env=builder.environment();
         env.put("HOME","/container/home");
         env.put("PATH","/wine-rootfs/usr/bin:/usr/bin:/bin");
