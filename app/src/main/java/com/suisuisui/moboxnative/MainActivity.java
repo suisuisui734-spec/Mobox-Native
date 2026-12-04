@@ -28,6 +28,7 @@ public final class MainActivity extends Activity {
     private LinearLayout content;
     private ContainerConfig pendingLaunchContainer;
     private TextView engineStatusText;
+    private TextView systemCoreStatusText;
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
     private TextView text(String s,float size,boolean bold){
         TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(0xFFEAF0FF);
@@ -50,12 +51,17 @@ public final class MainActivity extends Activity {
         content.addView(text("Mobox Native",27,true));
         TextView sub=text("Standalone Windows compatibility shell for Android",13,false); sub.setAlpha(.75f);
         LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2); sp.topMargin=dp(5); sp.bottomMargin=dp(24); content.addView(sub,sp);
-        section(content,"Game Library","Game launching will be enabled after the Wine and Box64 engine is integrated.");
+        section(content,"System Initialization","The APK contains the Mobox System Core. First launch extracts and validates PRoot, Linux userspace and Box64.");
+        systemCoreStatusText=text("Checking bundled System Core…",12,false);
+        content.addView(systemCoreStatusText);
+        content.addView(button("INITIALIZE / REPAIR SYSTEM",this::refreshSystemCore));
+        section(content,"Game Library","Windows game launching stays locked until the real Wine and Box64 process chain passes validation.");
         section(content,"Containers","Create isolated container workspaces and configure display preferences.");
         content.addView(button("＋  CREATE CONTAINER",this::createContainer));
         content.addView(button("↻  REFRESH CONTAINERS",this::refreshContainers));
         section(content,"Runtime Manager","Browse the online ARM64 runtime catalog and verify downloads in private app storage.");
         content.addView(button("OPEN RUNTIME MANAGER",this::openRuntimeManager));
+        content.addView(button("OPEN COMPONENT MANAGER",this::openComponentManager));
         section(content,"Graphics & Input","Mali/Vulkan backend, DXVK/VKD3D, touch controls, keyboard and mouse integration remain engine work.");
         section(content,"Engine readiness","Live diagnostics for the native bridge, Box64, Wine and process launcher. The app will not claim game support until every gate passes.");
         engineStatusText=text("Checking engine components…",12,false);
@@ -149,6 +155,26 @@ public final class MainActivity extends Activity {
             }
         });
     }
+    private void refreshSystemCore(){
+        if(systemCoreStatusText!=null) systemCoreStatusText.setText("Initializing and validating System Core…");
+        worker.execute(()->{
+            SystemCoreManager.Report report=SystemCoreManager.initialize(this);
+            runOnUiThread(()->{
+                if(isFinishing() || systemCoreStatusText==null)return;
+                systemCoreStatusText.setText((report.ready?"SYSTEM CORE READY":"SYSTEM CORE NOT READY")+"\\n"+report.detail);
+            });
+        });
+    }
+    private void openComponentManager(){
+        SystemCoreManager.Report core=SystemCoreManager.inspect(this);
+        String details="System Core: "+(core.ready?"Installed and validated":"Not ready")+"\\n"+core.detail
+            +"\\n\\nBox64: "+(core.ready?"Bundled default present":"Unavailable until System Core is installed")
+            +"\\nDXVK / VKD3D / graphics alternatives: no verified downloadable packages are published yet."
+            +"\\n\\nOnly packages with a verified source, ABI, license, size and SHA-256 will be offered.";
+        new AlertDialog.Builder(this).setTitle("Component Manager").setMessage(details)
+            .setPositiveButton("Open Runtime Manager",(d,w)->openRuntimeManager())
+            .setNegativeButton("Close",null).show();
+    }
     private void refreshEngineStatus(){
         worker.execute(()->{
             EngineStatus.Report report=EngineStatus.inspect(this);
@@ -161,7 +187,7 @@ public final class MainActivity extends Activity {
         });
     }
     private void openRuntimeManager(){
-        AlertDialog loading=new AlertDialog.Builder(this).setTitle("Runtime Manager").setMessage("Loading online catalog…").setNegativeButton("Close",null).create();
+        AlertDialog loading=new AlertDialog.Builder(this).setTitle("Wine / Proton Runtime Manager").setMessage("Loading verified runtime catalog…").setNegativeButton("Close",null).create();
         loading.show();
         worker.execute(()->{try{
             List<RuntimeCatalog.PackageEntry> entries=RuntimeRepository.fetch();
@@ -172,7 +198,7 @@ public final class MainActivity extends Activity {
                 String[] names=new String[entries.size()];
                 for(int i=0;i<entries.size();i++){RuntimeCatalog.PackageEntry e=entries.get(i);
                     names[i]=e.displayName+" • "+e.version+" • "+(e.sizeBytes/(1024*1024))+" MB"+(RuntimeInstaller.isInstalled(this,e)?" ✓ Installed":"");}
-                new AlertDialog.Builder(this).setTitle("Available ARM64 runtimes").setItems(names,(dialog,which)->install(entries.get(which))).setNegativeButton("Close",null).show();
+                new AlertDialog.Builder(this).setTitle("Available Wine / Proton runtimes").setItems(names,(dialog,which)->install(entries.get(which))).setNegativeButton("Close",null).show();
             });
         }catch(Exception ex){runOnUiThread(()->{if(!isFinishing()){loading.dismiss();Toast.makeText(this,"Catalog error: "+ex.getMessage(),Toast.LENGTH_LONG).show();}});}});
     }
