@@ -3,28 +3,50 @@ package com.suisuisui.moboxnative;
 import android.content.Context;
 import java.io.File;
 
-/**
- * Fail-closed Windows launch gate. A real launch is deliberately refused until the
- * native process supervisor, Wine prefix initializer, and physical-device smoke tests
- * are implemented. This prevents the UI from reporting a false successful launch.
- */
+/** Validates a container and starts its selected Windows executable through Box64 and Wine 11. */
 public final class WindowsGameLauncher {
     private WindowsGameLauncher() {}
 
+    public static final class LaunchResult {
+        public final Process process;
+        public final File logFile;
+        LaunchResult(Process process,File logFile) {
+            this.process=process;
+            this.logFile=logFile;
+        }
+    }
+
     public static void validateLaunch(Context context,ContainerConfig container,File executable)
             throws Exception {
-        if (container==null) throw new IllegalArgumentException("Container is required");
-        if (executable==null || !executable.isFile() || !executable.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".exe"))
+        if(container==null) throw new IllegalArgumentException("Container is required");
+        if(!RuntimeBundle.RUNTIME_ID.equals(container.runtimeId))
+            throw new IllegalStateException("Assign the verified Wine 11 runtime to this container");
+        if(executable==null || !executable.isFile()
+                || !executable.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".exe"))
             throw new IllegalArgumentException("Select a Windows .exe file");
+
         File base=new File(new File(context.getFilesDir(),"containers"),container.id).getCanonicalFile();
         File game=executable.getCanonicalFile();
-        if (!game.toPath().startsWith(base.toPath()))
+        if(!game.toPath().startsWith(base.toPath()))
             throw new SecurityException("Game executable must be stored inside this container");
-        EngineStatus.Report report=EngineStatus.inspect(context);
-        if (!report.ready())
-            throw new IllegalStateException("Windows launch is blocked until the engine is validated: "+report.detail);
-        if (!WinePrefixManager.STATE_READY.equals(WinePrefixManager.getState(context,container)))
-            throw new IllegalStateException("Wine prefix has not been initialized");
-        throw new IllegalStateException("Native Windows process supervision is not implemented; launch remains disabled.");
+        RuntimeBundle bundle=RuntimeBundle.find(context);
+        if(bundle==null || !ElfBinaryInspector.isAarch64Executable(bundle.proot())
+                || !ElfBinaryInspector.isAarch64Executable(bundle.box64())
+                || !ElfBinaryInspector.isWineExecutable(bundle.wine64()))
+            throw new IllegalStateException("Verified PRoot, Box64 and Wine 11 runtime is not installed correctly");
+        if(!WinePrefixManager.STATE_READY.equals(WinePrefixManager.getState(context,container)))
+            throw new IllegalStateException("Initialize the Wine prefix before launching Windows programs");
+    }
+
+    public static LaunchResult launch(Context context,ContainerConfig container,File executable)
+            throws Exception {
+        validateLaunch(context,container,executable);
+        File containerRoot=new File(new File(context.getFilesDir(),"containers"),container.id);
+        File logs=new File(containerRoot,"logs");
+        if(!logs.isDirectory() && !logs.mkdirs())
+            throw new IllegalStateException("Cannot create container log directory");
+        File log=new File(logs,"windows-process-"+System.currentTimeMillis()+".log");
+        Process process=WineProcessSupervisor.start(context,container,executable,log);
+        return new LaunchResult(process,log);
     }
 }
