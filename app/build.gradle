@@ -55,6 +55,15 @@ android {
     }
 }
 
+
+def embeddedXkbAssets = layout.buildDirectory.dir('generated/moboxEmbeddedXkbAssets')
+def prepareEmbeddedXkbAssets = tasks.register('prepareEmbeddedXkbAssets', Sync) {
+    from(file('third_party/magicdesk-source/app/src/main/assets/xkeyboard-config-2.48.zip'))
+    into(embeddedXkbAssets)
+}
+android.sourceSets.main.assets.srcDir(embeddedXkbAssets)
+tasks.named('preBuild').configure { dependsOn prepareEmbeddedXkbAssets }
+
 dependencies {
     implementation project(':x11-runtime')
     implementation 'org.apache.commons:commons-compress:1.28.0'
