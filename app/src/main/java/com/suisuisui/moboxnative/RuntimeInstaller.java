@@ -13,6 +13,12 @@ public final class RuntimeInstaller {
     public static File install(Context context, RuntimeCatalog.PackageEntry entry) throws Exception {
         File archive=RuntimeManager.downloadAndVerify(context,entry);
         File root=RuntimeManager.extractVerified(context,entry);
+        if (WineRuntimeManager.RUNTIME_ID.equals(entry.id)) {
+            File wine=new File(root,"usr/lib/wine/wine64");
+            File manifest=new File(root,"mobox-runtime.json");
+            if (!manifest.isFile() || !ElfBinaryInspector.isWineExecutable(wine))
+                throw new IllegalStateException("Wine runtime layout or ELF validation failed");
+        }
         if (RuntimeBundle.RUNTIME_ID.equals(entry.id)) {
             RuntimeBundle bundle=RuntimeBundle.find(context);
             if (bundle==null || !bundle.root().getCanonicalFile().equals(root.getCanonicalFile())) {
