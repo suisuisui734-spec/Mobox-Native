@@ -50,7 +50,7 @@ install -m 0644 "$WORK/bundle/wine-rootfs/usr/share/doc/mobox-native/BUILD-INFO.
 # whose absolute targets resolve within their own guest root into equivalent
 # relative links; reject links that would escape a guest root.
 python3 - "$WORK/bundle/linux-rootfs" "$WORK/bundle/wine-rootfs" <<'PY'
-import os, pathlib, stat, sys
+import os, pathlib, stat, sys, shutil
 for root_arg in sys.argv[1:]:
     root = pathlib.Path(root_arg).resolve()
     # Android supplies these virtual devices through PRoot bind mounts; never
@@ -61,7 +61,6 @@ for root_arg in sys.argv[1:]:
     if dev.exists():
         for child in dev.iterdir():
             if child.is_dir() and not child.is_symlink():
-                import shutil
                 shutil.rmtree(child)
             else:
                 child.unlink()
@@ -72,15 +71,15 @@ for root_arg in sys.argv[1:]:
             if p.is_symlink():
                 target = os.readlink(p)
                 if target.startswith("/"):
-                    resolved = (root / target.lstrip("/")).resolve(strict=False)
-                    if not (resolved == root or root in resolved.parents):
-                        raise SystemExit(f"absolute symlink escapes root: {p} -> {target}")
-                    p.unlink()
-                    p.symlink_to(os.path.relpath(resolved, p.parent))
+                    candidate = pathlib.Path(os.path.normpath(os.fspath(root / target.lstrip("/"))))
                 else:
-                    resolved = (p.parent / target).resolve(strict=False)
-                    if not (resolved == root or root in resolved.parents):
-                        raise SystemExit(f"relative symlink escapes root: {p} -> {target}")
+                    candidate = pathlib.Path(os.path.normpath(os.fspath(p.parent / target)))
+                if candidate != root and root not in candidate.parents:
+                    kind = "absolute" if target.startswith("/") else "relative"
+                    raise SystemExit(f"{kind} symlink escapes root: {p} -> {target}")
+                if target.startswith("/"):
+                    p.unlink()
+                    p.symlink_to(os.path.relpath(candidate, p.parent))
             else:
                 mode = p.lstat().st_mode
                 if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode)):
