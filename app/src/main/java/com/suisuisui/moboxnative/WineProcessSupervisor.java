@@ -100,7 +100,12 @@ public final class WineProcessSupervisor {
                     || !display.directory.isDirectory() || !display.authority.isFile()) {
                 throw new IllegalStateException("Embedded X11 display credentials are incomplete");
             }
+            File socketDirectory = new File(display.directory, ".X11-unix");
+            if (!socketDirectory.isDirectory()) {
+                throw new IllegalStateException("Embedded X11 Unix socket directory is missing");
+            }
             binds.add(new PRootLauncher.BindMount(display.directory, "/tmp/mobox-x11"));
+            binds.add(new PRootLauncher.BindMount(socketDirectory, "/tmp/.X11-unix"));
         }
         List<String> command=PRootLauncher.buildCommand(bundle.proot(),bundle.linuxRoot(),
                 "/container",binds,buildGuestCommand(wineArguments));
