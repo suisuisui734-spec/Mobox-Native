@@ -1,7 +1,5 @@
 package com.suisuisui.moboxnative;
 
-import android.os.Process;
-
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -28,7 +26,7 @@ final class TrackedProcessLauncher {
     static Process start(ProcessBuilder builder) throws IOException {
         if (builder == null) throw new IllegalArgumentException("ProcessBuilder is required");
         synchronized (START_LOCK) {
-            Set<Integer> before = readChildPids(Process.myPid());
+            Set<Integer> before = readChildPids(android.os.Process.myPid());
             List<String> expectedCommand = new ArrayList<>(builder.command());
             Process process = builder.start();
             Set<Integer> after = readChildPids(Process.myPid());
