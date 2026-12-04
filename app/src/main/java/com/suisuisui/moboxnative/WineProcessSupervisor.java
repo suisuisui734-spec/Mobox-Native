@@ -11,6 +11,27 @@ import java.util.Map;
 public final class WineProcessSupervisor {
     private WineProcessSupervisor() {}
 
+    static String guestWorkingDirectoryFor(String relativeExecutablePath) {
+        if (relativeExecutablePath == null || relativeExecutablePath.isEmpty()
+                || relativeExecutablePath.startsWith("/")
+                || relativeExecutablePath.indexOf('\\\\') >= 0
+                || relativeExecutablePath.indexOf('\\0') >= 0) {
+            throw new IllegalArgumentException("Executable path must be relative to its container");
+        }
+        String[] components = relativeExecutablePath.split("/", -1);
+        for (String component : components) {
+            if (component.isEmpty() || component.equals(".") || component.equals("..")) {
+                throw new SecurityException("Executable path contains an unsafe component");
+            }
+        }
+        if (!relativeExecutablePath.toLowerCase(java.util.Locale.ROOT).endsWith(".exe")) {
+            throw new IllegalArgumentException("Windows executable path must end in .exe");
+        }
+        int separator = relativeExecutablePath.lastIndexOf('/');
+        return separator < 0
+                ? "/container" : "/container/" + relativeExecutablePath.substring(0, separator);
+    }
+
     static List<String> buildGuestCommand(List<String> wineArguments) {
         if(wineArguments==null || wineArguments.isEmpty())
             throw new IllegalArgumentException("Wine program arguments are required");
@@ -50,9 +71,7 @@ public final class WineProcessSupervisor {
         File containerRoot=new File(new File(context.getFilesDir(),"containers"),container.id).getCanonicalFile();
         String relative=containerRoot.toPath().relativize(canonicalExecutable.toPath())
                 .toString().replace(File.separatorChar,'/');
-        int separator = relative.lastIndexOf('/');
-        String guestWorkingDirectory = separator < 0
-                ? "/container" : "/container/" + relative.substring(0, separator);
+        String guestWorkingDirectory = guestWorkingDirectoryFor(relative);
         return startWineCommand(context,container,containerRoot,
                 java.util.Collections.singletonList("/container/"+relative),outputLog,display,
                 guestWorkingDirectory);
