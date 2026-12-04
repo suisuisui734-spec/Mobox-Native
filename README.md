@@ -27,7 +27,9 @@ The APK pipeline verifies the published runtime digest. The existing Wine 11 run
 - Runtime archive download/import, digest verification, bounded extraction, manifest and ELF checks.
 - Java PRoot argument-vector builder, Wine prefix initialization flow and Wine process supervisor.
 - Device-side command smoke test attempting PRoot guest shell, Box64 `--version`, and Wine `--version`.
-- JNI Vulkan physical-device enumeration (GPU identity, API/driver version, and swapchain-extension visibility).
+- JNI Vulkan physical-device enumeration (GPU identity, API/driver version, graphics-queue visibility, BC/ETC2/ASTC texture-compression features, and swapchain-extension visibility).
+- Android host EGL/OpenGL ES pbuffer probe (vendor, renderer and GLES version); this does not claim guest desktop OpenGL/GLX support.
+- Bounded process-tree termination for the PRoot game process and embedded X11 app_process session.
 - Embedded X11 server source integration from a pinned GPL-3.0 source submodule.
 - Experimental X11 session bridge: app_process launch, session/authentication handshake, X11 connection, Android `SurfaceView`, per-container resolution, Xauthority/socket bind mounts, direct touch/keyboard forwarding, and a basic optional on-screen WASD/action-key overlay.
 - Game EXEs launch with the containing folder as Wine's working directory, so relative DLL and game-data lookups have the correct base path.
@@ -40,7 +42,7 @@ The APK pipeline verifies the published runtime digest. The existing Wine 11 run
 - The embedded X11 renderer is not a Direct3D translation layer. WineD3D/OpenGL or DXVK/Vulkan must be integrated and validated separately.
 - VKD3D-Proton/Direct3D 12 has not been integrated or validated.
 - The Mali Vulkan driver and required extensions must be measured on the target phone. Turnip is not a generic Mali driver.
-- Audio routing, full XInput/DirectInput gamepad and analog-stick mapping, haptics, window focus management and complete process-tree shutdown are incomplete. The touch overlay only maps a few buttons to keyboard events.
+- Audio routing, full XInput/DirectInput gamepad and analog-stick mapping, haptics, and robust window focus management remain incomplete. The touch overlay still maps a limited set of controls to keyboard events.
 - Frame pacing, memory pressure, thermal behavior, and a real Windows game compatibility matrix have not been measured.
 
 The app keeps game launching experimental and requires runtime preflight. A successful APK build, Vulkan enumeration, or runtime command smoke test is not a successful game test.

@@ -5,8 +5,8 @@ import android.content.pm.FeatureInfo;
 import android.content.pm.PackageManager;
 
 /**
- * Reports Android's declared Vulkan capability and the native loader's physical-device probe.
- * Enumeration is not proof that a graphics translation layer or Windows game will work.
+ * Reports Android Vulkan and host OpenGL ES capabilities.
+ * These probes do not prove guest GLX, Direct3D translation, or game compatibility.
  */
 public final class GraphicsCompatibility {
     private GraphicsCompatibility() {}
@@ -17,15 +17,17 @@ public final class GraphicsCompatibility {
         public final int hardwareLevel;
         public final int apiVersion;
         public final String nativeProbe;
+        public final HostOpenGlesProbe.Result hostGles;
         public final String detail;
 
         Report(boolean declared, boolean enumerated, int level, int version,
-               String nativeProbe, String detail) {
+               String nativeProbe, HostOpenGlesProbe.Result hostGles, String detail) {
             vulkanDeclared = declared;
             vulkanDeviceEnumerated = enumerated;
             hardwareLevel = level;
             apiVersion = version;
             this.nativeProbe = nativeProbe;
+            this.hostGles = hostGles;
             this.detail = detail;
         }
     }
@@ -46,18 +48,20 @@ public final class GraphicsCompatibility {
         int version = featureVersion(pm, PackageManager.FEATURE_VULKAN_HARDWARE_VERSION);
         String probe = NativeEngine.vulkanSummary();
         boolean enumerated = probe != null && probe.startsWith("Vulkan physical devices:");
-        String detail;
+        HostOpenGlesProbe.Result gles = HostOpenGlesProbe.inspect();
+        String vulkanDetail;
         if (enumerated) {
-            detail = "Native Vulkan loader enumerated a physical device. This confirms loader/device visibility only; "
-                    + "Android surface presentation, driver correctness, shader translation, DXVK/VKD3D and Mali stability "
+            vulkanDetail = "Native Vulkan loader enumerated a physical device. This confirms loader/device visibility only; "
+                    + "surface presentation, driver correctness, shader translation, DXVK/VKD3D and Mali stability "
                     + "still require separate tests. " + probe;
         } else if (declared) {
-            detail = "Android declares Vulkan hardware level " + level + " and version " + version
+            vulkanDetail = "Android declares Vulkan hardware level " + level + " and version " + version
                     + ", but the native loader did not enumerate a physical device. " + probe;
         } else {
-            detail = "Android does not declare Vulkan hardware support and no native physical device was enumerated. "
+            vulkanDetail = "Android does not declare Vulkan hardware support and no native physical device was enumerated. "
                     + probe;
         }
-        return new Report(declared, enumerated, level, version, probe, detail);
+        String detail = vulkanDetail + " Host GLES probe: " + gles.detail;
+        return new Report(declared, enumerated, level, version, probe, gles, detail);
     }
 }

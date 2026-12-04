@@ -46,7 +46,8 @@ public final class MainActivity extends Activity {
     private TextView runtimeStatusText;
     private volatile boolean runtimeSmokePassed = false;
     // A game display backend must exist before GUI launches can be enabled.
-    private static final boolean GAME_DISPLAY_BACKEND_IMPLEMENTED = true;
+    // Source integration is present; physical-device rendering remains unvalidated.
+    private static final boolean GAME_DISPLAY_BACKEND_INTEGRATED = true;
 
     private int dp(float v) {
         return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
@@ -579,10 +580,10 @@ public final class MainActivity extends Activity {
 
         panel.addView(button("IMPORT WINDOWS GAME FOLDER", () -> {
             EngineStatus.Report report = EngineStatus.inspect(this);
-            if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_IMPLEMENTED) {
+            if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_INTEGRATED) {
                 String reason = report.detail
                     + "\nRuntime command self-test: " + (runtimeSmokePassed ? "passed" : "not passed")
-                    + "\nGame display backend: " + (GAME_DISPLAY_BACKEND_IMPLEMENTED ? "integrated" : "not integrated");
+                    + "\nGame display backend: " + (GAME_DISPLAY_BACKEND_INTEGRATED ? "integrated" : "not integrated");
                 new AlertDialog.Builder(this).setTitle("Experimental game session is not ready")
                     .setMessage(reason).setPositiveButton("OK", null).show();
             } else {
@@ -592,7 +593,7 @@ public final class MainActivity extends Activity {
 
         panel.addView(button("SELECT A SINGLE WINDOWS EXE", () -> {
             EngineStatus.Report report = EngineStatus.inspect(this);
-            if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_IMPLEMENTED) {
+            if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_INTEGRATED) {
                 new AlertDialog.Builder(this).setTitle("Experimental game session is not ready")
                     .setMessage(report.detail).setPositiveButton("OK", null).show();
             } else {
@@ -622,13 +623,13 @@ public final class MainActivity extends Activity {
 
     private void openGameLibrary() {
         EngineStatus.Report report = EngineStatus.inspect(this);
-        if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_IMPLEMENTED) {
+        if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_INTEGRATED) {
             new AlertDialog.Builder(this).setTitle("Windows game launch is not ready")
                 .setMessage("The runtime command smoke test and embedded X11 display integration must pass before an experimental launch. Direct3D translation, gamepad mapping and audio are still unvalidated.\n\n"
                     + report.detail + "\nRuntime command self-test: "
                     + (runtimeSmokePassed ? "passed" : "not passed")
                     + "\nGame display backend: "
-                    + (GAME_DISPLAY_BACKEND_IMPLEMENTED ? "integrated" : "not integrated"))
+                    + (GAME_DISPLAY_BACKEND_INTEGRATED ? "integrated" : "not integrated"))
                 .setPositiveButton("OK", null).show();
             return;
         }
@@ -807,7 +808,7 @@ public final class MainActivity extends Activity {
             String smokeDetail = smoke == null
                 ? "Runtime command self-test not run: structural prerequisites are missing."
                 : smoke.detail;
-            String displayDetail = GAME_DISPLAY_BACKEND_IMPLEMENTED
+            String displayDetail = GAME_DISPLAY_BACKEND_INTEGRATED
                 ? "Embedded X11 source and Android Surface lifecycle are integrated; physical-device rendering is not yet validated."
                 : "Game display backend is not integrated.";
             runOnUiThread(() -> {
@@ -818,7 +819,8 @@ public final class MainActivity extends Activity {
                 engineStatusText.setText(status + "\n" + preflight.detail
                     + "\n" + smokeDetail + "\n" + displayDetail
                     + "\nGraphics: " + graphics.detail
-                    + "\nTouch and keyboard forwarding are wired; gamepad, audio routing and DirectX translation still need validation.");
+                    + "\nTouch and keyboard forwarding are wired; process-tree shutdown is managed. "
+                    + "Gamepad, audio routing and DirectX translation still need validation.");
                 engineStatusText.setTextColor(runtimeSmokePassed ? 0xFFFFC47D : 0xFFFF8A80);
             });
         });

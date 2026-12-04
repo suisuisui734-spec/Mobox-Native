@@ -36,12 +36,13 @@ public final class GameDisplayActivity extends Activity {
     private LinearLayout touchControls;
     private final Set<Integer> virtualKeysDown = new HashSet<>();
     private EmbeddedX11Display display;
-    private Process gameProcess;
+    private final Object processLock = new Object();
+    private volatile Process gameProcess;
     private File gameLog;
     private ContainerConfig container;
     private File executable;
     private boolean launchStarted;
-    private boolean closing;
+    private volatile boolean closing;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -119,7 +120,16 @@ public final class GameDisplayActivity extends Activity {
                     if (!closing && !isFinishing()) {
                         releaseVirtualKeys();
                         Process running = gameProcess;
-                        if (running != null && running.isAlive()) running.destroy();
+                        if (running != null && running.isAlive()) {
+                            Thread stopper = new Thread(() -> {
+                                ProcessTreeTerminator.terminate(running, 1000L);
+                                synchronized (processLock) {
+                                    if (gameProcess == running) gameProcess = null;
+                                }
+                            }, "Mobox-Game-Process-Stop");
+                            stopper.setDaemon(true);
+                            stopper.start();
+                        }
                         status.setText("X11 server exited (" + exitCode + "). Log: " + logPath);
                     }
                 }
@@ -138,7 +148,13 @@ public final class GameDisplayActivity extends Activity {
             try {
                 WindowsGameLauncher.LaunchResult result =
                         WindowsGameLauncher.launch(this, container, executable, info);
-                gameProcess = result.process;
+                synchronized (processLock) {
+                    if (closing) {
+                        ProcessTreeTerminator.terminate(result.process, 1000L);
+                        return;
+                    }
+                    gameProcess = result.process;
+                }
                 gameLog = result.logFile;
                 main.post(() -> {
                     if (!closing) status.setText("Wine process started. Game display is experimental.\nLog: "
@@ -342,24 +358,17 @@ public final class GameDisplayActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        closing = true;
+        Process running;
+        synchronized (processLock) {
+            closing = true;
+            running = gameProcess;
+            gameProcess = null;
+        }
         releaseVirtualKeys();
-        Process running = gameProcess;
         EmbeddedX11Display current = display;
         if (running != null || current != null) {
             Thread cleanup = new Thread(() -> {
-                if (running != null && running.isAlive()) {
-                    running.destroy();
-                    try {
-                        if (!running.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) {
-                            running.destroyForcibly();
-                            running.waitFor(1, java.util.concurrent.TimeUnit.SECONDS);
-                        }
-                    } catch (InterruptedException interrupted) {
-                        running.destroyForcibly();
-                        Thread.currentThread().interrupt();
-                    }
-                }
+                ProcessTreeTerminator.terminate(running, 1500L);
                 if (current != null) current.close();
             }, "Mobox-Game-Session-Shutdown");
             cleanup.setDaemon(true);

@@ -79,6 +79,11 @@ std::string probeVulkan() {
             getInstanceProcAddr(instance, "vkEnumeratePhysicalDevices"));
     auto getPhysicalDeviceProperties = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(
             getInstanceProcAddr(instance, "vkGetPhysicalDeviceProperties"));
+    auto getPhysicalDeviceFeatures = reinterpret_cast<PFN_vkGetPhysicalDeviceFeatures>(
+            getInstanceProcAddr(instance, "vkGetPhysicalDeviceFeatures"));
+    auto getQueueFamilyProperties =
+            reinterpret_cast<PFN_vkGetPhysicalDeviceQueueFamilyProperties>(
+                    getInstanceProcAddr(instance, "vkGetPhysicalDeviceQueueFamilyProperties"));
     auto enumerateDeviceExtensions =
             reinterpret_cast<PFN_vkEnumerateDeviceExtensionProperties>(
                     getInstanceProcAddr(instance, "vkEnumerateDeviceExtensionProperties"));
@@ -110,6 +115,34 @@ std::string probeVulkan() {
                         << "; device=0x" << properties.deviceID << std::dec
                         << "; api=" << versionString(properties.apiVersion)
                         << "; driver=" << versionString(properties.driverVersion);
+
+                    if (getPhysicalDeviceFeatures != nullptr) {
+                        VkPhysicalDeviceFeatures features{};
+                        getPhysicalDeviceFeatures(devices[index], &features);
+                        out << "; texture_compression_bc="
+                            << (features.textureCompressionBC == VK_TRUE ? "yes" : "no")
+                            << "; texture_compression_etc2="
+                            << (features.textureCompressionETC2 == VK_TRUE ? "yes" : "no")
+                            << "; texture_compression_astc_ldr="
+                            << (features.textureCompressionASTC_LDR == VK_TRUE ? "yes" : "no");
+                    }
+                    if (getQueueFamilyProperties != nullptr) {
+                        uint32_t queueCount = 0;
+                        getQueueFamilyProperties(devices[index], &queueCount, nullptr);
+                        std::vector<VkQueueFamilyProperties> queues(queueCount);
+                        if (queueCount > 0) {
+                            getQueueFamilyProperties(devices[index], &queueCount, queues.data());
+                        }
+                        bool graphicsQueue = false;
+                        for (const auto& queue : queues) {
+                            if ((queue.queueFlags & VK_QUEUE_GRAPHICS_BIT) != 0
+                                    && queue.queueCount > 0) {
+                                graphicsQueue = true;
+                                break;
+                            }
+                        }
+                        out << "; graphics_queue=" << (graphicsQueue ? "yes" : "no");
+                    }
 
                     bool hasSwapchain = false;
                     if (enumerateDeviceExtensions != nullptr) {
