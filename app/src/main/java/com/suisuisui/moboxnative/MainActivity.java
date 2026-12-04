@@ -590,6 +590,7 @@ public final class MainActivity extends Activity {
                             if (progress.isShowing()) progress.dismiss();
                             if (isFinishing()) return;
                             selectedContainerId = result.id;
+                            containerSettingsTab = 0;
                             if (prefixReady) Toast.makeText(this, "Container created and Wine prefix initialized", Toast.LENGTH_LONG).show();
                             else if (failure != null) new AlertDialog.Builder(this).setTitle("Container created")
                                     .setMessage("Container settings were saved, but Wine prefix initialization failed. You can retry it from the container setup page.\\n\\n" + failure)
