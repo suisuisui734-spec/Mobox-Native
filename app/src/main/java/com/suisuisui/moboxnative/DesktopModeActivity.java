@@ -33,6 +33,7 @@ public final class DesktopModeActivity extends Activity {
     private SurfaceView surface;
     private EmbeddedX11Display display;
     private volatile Process desktopProcess;
+    private volatile MoboxAudioSession audioSession;
     private ContainerConfig container;
     private File desktopLog;
 
@@ -153,11 +154,23 @@ public final class DesktopModeActivity extends Activity {
         if (closing.get()) return;
         worker.execute(() -> {
             try {
+                MoboxAudioSession audio = null;
+                try {
+                    audio = MoboxAudioSession.start(this);
+                    audioSession = audio;
+                } catch (Exception audioError) {
+                    main.post(() -> {
+                        if (!closing.get()) status.setText("Audio unavailable; desktop will continue without audio. "
+                                + useful(audioError));
+                    });
+                }
                 List<String> args = WineDesktopMode.buildArguments(container.width, container.height);
                 Process started = WineProcessSupervisor.startWineCommand(
-                        this, container, args, desktopLog, info);
+                        this, container, args, desktopLog, info,
+                        audio == null ? null : audio.sessionInfo());
                 if (closing.get()) {
                     ProcessTreeTerminator.terminate(started, 1000L);
+                    closeAudioSession();
                     return;
                 }
                 desktopProcess = started;
@@ -168,6 +181,7 @@ public final class DesktopModeActivity extends Activity {
                     }
                 });
                 int exit = started.waitFor();
+                closeAudioSession();
                 main.post(() -> {
                     if (!closing.get()) {
                         status.setText("Wine desktop process ended (exit " + exit + "). "
@@ -175,8 +189,10 @@ public final class DesktopModeActivity extends Activity {
                     }
                 });
             } catch (InterruptedException interrupted) {
+                closeAudioSession();
                 Thread.currentThread().interrupt();
             } catch (Exception error) {
+                closeAudioSession();
                 main.post(() -> fail("Cannot start Wine Explorer desktop: " + useful(error)));
             }
         });
@@ -229,6 +245,24 @@ public final class DesktopModeActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
 
+    private void closeAudioSession() {
+        MoboxAudioSession current = audioSession;
+        audioSession = null;
+        if (current != null) current.close();
+    }
+
+    @Override protected void onPause() {
+        MoboxAudioSession current = audioSession;
+        if (current != null) current.pause();
+        super.onPause();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        MoboxAudioSession current = audioSession;
+        if (current != null) current.resume();
+    }
+
     private void fail(String message) {
         if (closing.get() || isFinishing()) return;
         status.setText(message);
@@ -244,6 +278,7 @@ public final class DesktopModeActivity extends Activity {
         Process running = desktopProcess;
         desktopProcess = null;
         if (running != null) ProcessTreeTerminator.terminate(running, 1000L);
+        closeAudioSession();
         EmbeddedX11Display current = display;
         display = null;
         if (current != null) current.close();
