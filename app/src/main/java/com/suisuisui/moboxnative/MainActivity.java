@@ -184,14 +184,14 @@ public final class MainActivity extends Activity {
         return hero;
     }
 
-    private void addSectionTitle(String title, String subtitle) {
+    private void addSectionTitle(LinearLayout parent, String title, String subtitle) {
         TextView heading = text(title, 17, true);
-        content.addView(heading);
+        parent.addView(heading);
         TextView desc = muted(subtitle, 11);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.topMargin = dp(4);
         p.bottomMargin = dp(11);
-        content.addView(desc, p);
+        parent.addView(desc, p);
     }
 
     @Override protected void onCreate(Bundle state) {
@@ -445,7 +445,7 @@ public final class MainActivity extends Activity {
     private void renderContainers(List<ContainerConfig> list) {
         if (isFinishing() || containerArea == null) return;
         containerArea.removeAllViews();
-        addSectionTitle("Your Containers  (" + list.size() + ")",
+        addSectionTitle(containerArea, "Your Containers  (" + list.size() + ")",
             "Each container has its own private workspace and settings.");
         if (list.isEmpty()) {
             LinearLayout empty = verticalCard();
