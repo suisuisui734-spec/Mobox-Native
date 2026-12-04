@@ -52,6 +52,8 @@ final class EmbeddedX11Display implements SurfaceHolder.Callback, AutoCloseable 
     private final File logFile;
     private final File keyboardRoot;
     private final Listener listener;
+    private final int displayWidth;
+    private final int displayHeight;
     private final BroadcastReceiver receiver = new ServerReceiver();
     private volatile Process process;
     private volatile IX11Server server;
@@ -81,11 +83,16 @@ final class EmbeddedX11Display implements SurfaceHolder.Callback, AutoCloseable 
     }
 
     EmbeddedX11Display(Activity activity, SurfaceView view, Handler main, Listener listener,
-                       File gameLogDirectory) throws Exception {
+                       File gameLogDirectory, int displayWidth, int displayHeight) throws Exception {
+        if (displayWidth < 640 || displayWidth > 3840 || displayHeight < 480 || displayHeight > 2160) {
+            throw new IllegalArgumentException("Invalid X11 display resolution");
+        }
         this.activity = activity;
         this.view = view;
         this.main = main;
         this.listener = listener;
+        this.displayWidth = displayWidth;
+        this.displayHeight = displayHeight;
         this.keyboardRoot = EmbeddedKeyboardData.ensure(activity);
         File root = new File(activity.getFilesDir(), "x11");
         if (!root.isDirectory() && !root.mkdirs()) throw new IOException("Cannot create X11 session directory");
@@ -126,7 +133,8 @@ final class EmbeddedX11Display implements SurfaceHolder.Callback, AutoCloseable 
             String[] args = {
                 "/system/bin/app_process", "-Xnoimage-dex2oat", "/",
                 "--nice-name=" + id, SERVER_CLASS,
-                "-displayfd", "1", "-dpi", "160", "-screen", "0", "1280x720x24",
+                "-displayfd", "1", "-dpi", "160", "-screen", "0",
+                displayWidth + "x" + displayHeight + "x24",
                 "-noreset", "-nolisten", "tcp", "-auth", authority.getAbsolutePath()
             };
             ProcessBuilder builder = new ProcessBuilder(args).redirectErrorStream(true).redirectOutput(logFile);
