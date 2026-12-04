@@ -37,7 +37,7 @@ jobs:
           checksum="$archive.sha256"
           test -s "$archive"
           test -s "$checksum"
-          (cd dist && sha256sum -c "$(basename "$checksum")")
+          sha256sum -c "$checksum"
           zstd -t "$archive"
           manifest="$(tar --zstd -xOf "$archive" manifest.json)"
           version="$(jq -er '.runtime_version' <<<"$manifest")"
