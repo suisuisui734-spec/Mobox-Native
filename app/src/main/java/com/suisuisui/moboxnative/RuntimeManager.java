@@ -11,6 +11,10 @@ import java.security.MessageDigest;
 
 /** Downloads, verifies and safely extracts catalogued runtime archives. */
 public final class RuntimeManager {
+    public interface DownloadProgressListener {
+        void onProgress(long downloadedBytes, long totalBytes);
+    }
+
     private static final int CONNECT_TIMEOUT_MS=15000, READ_TIMEOUT_MS=30000;
     private RuntimeManager() {}
 
@@ -19,6 +23,11 @@ public final class RuntimeManager {
     }
 
     public static File downloadAndVerify(Context context, RuntimeCatalog.PackageEntry entry) throws Exception {
+        return downloadAndVerify(context,entry,null);
+    }
+
+    public static File downloadAndVerify(Context context, RuntimeCatalog.PackageEntry entry,
+                                         DownloadProgressListener progress) throws Exception {
         File dir=versionDir(context,entry);
         if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("Cannot create runtime directory");
         File part=new File(dir,"package.part"), ready=new File(dir,"package.verified");
@@ -52,6 +61,8 @@ public final class RuntimeManager {
                 if (declared>=0 && declared!=entry.sizeBytes) throw new IllegalStateException("Content length mismatch");
                 MessageDigest md=MessageDigest.getInstance("SHA-256");
                 long total=0;
+                long lastReported=0;
+                if(progress!=null) progress.onProgress(0,entry.sizeBytes);
                 try (InputStream in=c.getInputStream(); FileOutputStream out=new FileOutputStream(part,false)) {
                     byte[] buf=new byte[65536]; int n;
                     while ((n=in.read(buf))!=-1) {
@@ -59,6 +70,10 @@ public final class RuntimeManager {
                         if (total>entry.sizeBytes) throw new IllegalStateException("Package exceeds declared size");
                         md.update(buf,0,n);
                         out.write(buf,0,n);
+                        if(progress!=null && (total-lastReported>=1024*1024 || total==entry.sizeBytes)) {
+                            progress.onProgress(total,entry.sizeBytes);
+                            lastReported=total;
+                        }
                     }
                     out.getFD().sync();
                 }
