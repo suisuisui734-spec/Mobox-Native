@@ -48,6 +48,7 @@ public final class RuntimeInstaller {
                                       java.io.InputStream asset, ProgressListener progress) throws Exception {
         RuntimeBundle existingBundle=RuntimeBundle.find(context);
         if(existingBundle!=null) {
+            if(asset!=null) try{asset.close();}catch(Exception ignored){}
             if(!ElfBinaryInspector.isAarch64Executable(existingBundle.proot())
                     || !ElfBinaryInspector.isAarch64Executable(existingBundle.box64())
                     || !ElfBinaryInspector.isWineExecutable(existingBundle.wine64()))
