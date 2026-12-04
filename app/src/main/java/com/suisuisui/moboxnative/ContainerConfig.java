@@ -39,15 +39,15 @@ public final class ContainerConfig {
             throw new IllegalArgumentException("Invalid container name");
         if (width < 640 || width > 3840 || height < 480 || height > 2160)
             throw new IllegalArgumentException("Resolution outside supported limits");
-        if (graphicsBackend != null && !"auto".equals(graphicsBackend))
-            throw new IllegalArgumentException("Only the automatic graphics profile is available until a backend is implemented and validated");
+        if (graphicsBackend == null || (!"auto".equals(graphicsBackend) && !"software".equals(graphicsBackend)))
+            throw new IllegalArgumentException("Supported graphics renderers are auto and software");
         if (!Box64PresetConfig.isSupported(box64Preset))
             throw new IllegalArgumentException("Unsupported Box64 preset: " + box64Preset);
 
         this.id=id;
         this.name=name.trim();
         this.runtimeId=runtimeId == null ? "" : runtimeId;
-        this.graphicsBackend="auto";
+        this.graphicsBackend=graphicsBackend;
         this.width=width;
         this.height=height;
         this.box64Preset=box64Preset;
@@ -64,6 +64,11 @@ public final class ContainerConfig {
 
     public ContainerConfig withName(String value) {
         return copy(value, runtimeId, width, height, box64Preset, environmentVariables);
+    }
+
+    public ContainerConfig withGraphicsBackend(String value) {
+        return new ContainerConfig(id, name, runtimeId, value, width, height,
+                box64Preset, environmentVariables);
     }
 
     public ContainerConfig withBox64Preset(String value) {
