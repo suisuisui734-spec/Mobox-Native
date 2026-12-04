@@ -264,7 +264,7 @@ public final class MainActivity extends Activity {
         navigationBar.setBackgroundColor(SURFACE);
         root.addView(navigationBar, new LinearLayout.LayoutParams(-1, -2));
         navigationBar.addView(navItem("CONTAINERS", 0), new LinearLayout.LayoutParams(0, dp(48), 1f));
-        navigationBar.addView(navItem("LIBRARY", 1), new LinearLayout.LayoutParams(0, dp(48), 1f));
+        navigationBar.addView(navItem("SHORTCUTS", 1), new LinearLayout.LayoutParams(0, dp(48), 1f));
         navigationBar.addView(navItem("SETTINGS", 2), new LinearLayout.LayoutParams(0, dp(48), 1f));
 
         setContentView(root);
@@ -289,10 +289,10 @@ public final class MainActivity extends Activity {
         toolbarBack.setVisibility(View.GONE);
         toolbarAdd.setVisibility(page == 0 ? View.VISIBLE : View.GONE);
         navigationBar.setVisibility(View.VISIBLE);
-        toolbarTitle.setText(page == 0 ? "Containers" : page == 1 ? "Game Library" : "Settings");
+        toolbarTitle.setText(page == 0 ? "Containers" : page == 1 ? "Shortcuts" : "Settings");
         navigationBar.removeAllViews();
         navigationBar.addView(navItem("CONTAINERS", 0), new LinearLayout.LayoutParams(0, dp(48), 1f));
-        navigationBar.addView(navItem("LIBRARY", 1), new LinearLayout.LayoutParams(0, dp(48), 1f));
+        navigationBar.addView(navItem("SHORTCUTS", 1), new LinearLayout.LayoutParams(0, dp(48), 1f));
         navigationBar.addView(navItem("SETTINGS", 2), new LinearLayout.LayoutParams(0, dp(48), 1f));
         if (page == 0) refreshContainers();
         else if (page == 1) renderLibraryPage();
@@ -341,7 +341,7 @@ public final class MainActivity extends Activity {
 
     private void renderLibraryPage() {
         containerArea.removeAllViews();
-        addSectionTitle(containerArea, "Windows games", "Games are stored inside their selected container.");
+        addSectionTitle(containerArea, "Shortcuts", "Windows applications discovered in your containers.");
         worker.execute(() -> {
             try {
                 List<ContainerConfig> containers = ContainerManager.list(this);
@@ -350,7 +350,7 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (isFinishing() || currentPage != 1) return;
                     containerArea.removeAllViews();
-                    addSectionTitle(containerArea, "Windows games", "Select a game to launch or add a game to a container.");
+                    addSectionTitle(containerArea, "Shortcuts", "Launch an imported Windows application or manage its container.");
                     if (containers.isEmpty()) {
                         LinearLayout empty = verticalCard();
                         empty.addView(text("No containers yet", 16, true));
@@ -693,7 +693,7 @@ public final class MainActivity extends Activity {
 
             LinearLayout actions = new LinearLayout(this);
             actions.setGravity(Gravity.CENTER_VERTICAL);
-            Button run = button("▶  RUN", () -> showInstalledGames(cfg));
+            Button run = button("▶  RUN", () -> launchDesktopMode(cfg));
             run.setTextSize(11);
             LinearLayout.LayoutParams runParams = new LinearLayout.LayoutParams(0, dp(43), 1f);
             runParams.topMargin = dp(11);
@@ -711,14 +711,17 @@ public final class MainActivity extends Activity {
     }
 
     private void showContainerMenu(ContainerConfig cfg) {
-        String[] actions = {"Container settings", "Open Windows desktop", "Import game folder", "Select Windows EXE", "Delete container"};
+        String[] actions = {"Run container", "Container settings", "Container file manager",
+                "Import game folder", "Select Windows EXE", "Duplicate container", "Delete container"};
         new AlertDialog.Builder(this).setTitle(cfg.name).setItems(actions, (dialog, which) -> {
             switch (which) {
-                case 0: showContainer(cfg); break;
-                case 1: launchDesktopMode(cfg); break;
-                case 2: selectWindowsGameFolder(cfg); break;
-                case 3: selectWindowsGame(cfg); break;
-                case 4: deleteContainer(cfg); break;
+                case 0: launchDesktopMode(cfg); break;
+                case 1: containerSettingsTab = 0; showContainer(cfg); break;
+                case 2: openContainerFileManager(cfg); break;
+                case 3: selectWindowsGameFolder(cfg); break;
+                case 4: selectWindowsGame(cfg); break;
+                case 5: duplicateContainer(cfg); break;
+                case 6: deleteContainer(cfg); break;
             }
         }).show();
     }
@@ -903,6 +906,107 @@ public final class MainActivity extends Activity {
                 });
             }
         });
+    }
+
+    private void duplicateContainer(ContainerConfig cfg) {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setText((cfg.name + " Copy").substring(0, Math.min(40, (cfg.name + " Copy").length())));
+        input.setHint("New container name");
+        new AlertDialog.Builder(this).setTitle("Duplicate container")
+                .setMessage("Copy this container's Wine prefix, settings, imported games and files. This can require significant storage.")
+                .setView(input).setNegativeButton("Cancel", null)
+                .setPositiveButton("Duplicate", (dialog, which) -> {
+                    String name = input.getText().toString().trim();
+                    ProgressDialog progress = new ProgressDialog(this);
+                    progress.setTitle("Duplicating container");
+                    progress.setMessage("Copying container files…");
+                    progress.setIndeterminate(true);
+                    progress.setCancelable(false);
+                    progress.show();
+                    worker.execute(() -> {
+                        try {
+                            ContainerConfig duplicate = ContainerManager.duplicate(this, cfg, name);
+                            runOnUiThread(() -> {
+                                if (progress.isShowing()) progress.dismiss();
+                                if (isFinishing()) return;
+                                selectedContainerId = null;
+                                Toast.makeText(this, "Container duplicated", Toast.LENGTH_LONG).show();
+                                refreshContainers();
+                            });
+                        } catch (Exception error) {
+                            runOnUiThread(() -> {
+                                if (progress.isShowing()) progress.dismiss();
+                                if (!isFinishing()) new AlertDialog.Builder(this)
+                                        .setTitle("Duplication failed")
+                                        .setMessage(error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage())
+                                        .setPositiveButton("OK", null).show();
+                            });
+                        }
+                    });
+                }).show();
+    }
+
+    private void openContainerFileManager(ContainerConfig cfg) {
+        File root = new File(new File(getFilesDir(), "containers"), cfg.id);
+        browseContainerDirectory(cfg, root, root);
+    }
+
+    private void browseContainerDirectory(ContainerConfig cfg, File containerRoot, File directory) {
+        try {
+            File canonicalRoot = containerRoot.getCanonicalFile();
+            File current = directory.getCanonicalFile();
+            if (!current.toPath().startsWith(canonicalRoot.toPath()) || !current.isDirectory())
+                throw new SecurityException("Folder is outside the selected container");
+            File[] children = current.listFiles();
+            if (children == null) children = new File[0];
+            java.util.Arrays.sort(children, (a, b) -> {
+                if (a.isDirectory() != b.isDirectory()) return a.isDirectory() ? -1 : 1;
+                return a.getName().compareToIgnoreCase(b.getName());
+            });
+            java.util.ArrayList<File> entries = new java.util.ArrayList<>();
+            if (!current.equals(canonicalRoot)) entries.add(current.getParentFile());
+            for (File child : children) {
+                File safe = child.getCanonicalFile();
+                if (safe.toPath().startsWith(canonicalRoot.toPath()) && !java.nio.file.Files.isSymbolicLink(child.toPath()))
+                    entries.add(child);
+            }
+            String[] labels = new String[entries.size()];
+            for (int i = 0; i < entries.size(); i++) {
+                File entry = entries.get(i);
+                if (i == 0 && !current.equals(canonicalRoot)) {
+                    labels[i] = "‹  ..";
+                } else if (entry.isDirectory()) {
+                    labels[i] = "▰  " + entry.getName() + "/";
+                } else {
+                    long bytes = entry.length();
+                    labels[i] = (entry.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".exe") ? "▣  " : "▫  ")
+                            + entry.getName() + "  •  " + formatMegabytes(bytes) + " MB";
+                }
+            }
+            String relative = canonicalRoot.toPath().relativize(current.toPath()).toString();
+            String title = cfg.name + (relative.isEmpty() ? "  /" : "  /" + relative.replace(File.separatorChar, '/'));
+            new AlertDialog.Builder(this).setTitle(title).setItems(labels, (dialog, which) -> {
+                File selected = entries.get(which);
+                if (!current.equals(canonicalRoot) && which == 0) {
+                    browseContainerDirectory(cfg, canonicalRoot, selected);
+                } else if (selected.isDirectory()) {
+                    browseContainerDirectory(cfg, canonicalRoot, selected);
+                } else if (selected.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".exe")) {
+                    String gamePath = canonicalRoot.toPath().relativize(selected.getCanonicalFile().toPath())
+                            .toString().replace(File.separatorChar, '/');
+                    launchGameDisplay(cfg, gamePath);
+                } else {
+                    new AlertDialog.Builder(this).setTitle(selected.getName())
+                            .setMessage("File size: " + formatMegabytes(selected.length()) + " MB\\n\\n" + selected.getAbsolutePath())
+                            .setPositiveButton("OK", null).show();
+                }
+            }).setPositiveButton("Import game folder", (dialog, which) -> selectWindowsGameFolder(cfg))
+                    .setNegativeButton("Close", null).show();
+        } catch (Exception error) {
+            new AlertDialog.Builder(this).setTitle("File manager error")
+                    .setMessage(error.getMessage()).setPositiveButton("OK", null).show();
+        }
     }
 
     private void deleteContainer(ContainerConfig cfg) {
