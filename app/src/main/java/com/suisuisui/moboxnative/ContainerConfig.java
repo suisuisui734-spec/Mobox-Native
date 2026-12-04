@@ -14,7 +14,7 @@ public final class ContainerConfig {
     private static final Pattern ENV_NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
     private static final Set<String> RESERVED_ENV = Set.of(
             "HOME", "USER", "TMPDIR", "PATH", "DISPLAY", "XAUTHORITY",
-            "WINEPREFIX", "WINEARCH", "WINEDLLOVERRIDES", "LD_LIBRARY_PATH", "LD_PRELOAD", "LD_AUDIT", "LD_DEBUG",
+            "WINEPREFIX", "WINEARCH", "LD_LIBRARY_PATH", "LD_PRELOAD", "LD_AUDIT", "LD_DEBUG",
             "BOX64_LD_LIBRARY_PATH", "PROOT_TMP_DIR", "PROOT_LOADER",
             "XDG_RUNTIME_DIR", "PIPEWIRE_RUNTIME_DIR", "PIPEWIRE_REMOTE",
             "PULSE_RUNTIME_PATH", "PULSE_SERVER"
