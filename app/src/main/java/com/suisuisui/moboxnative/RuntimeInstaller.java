@@ -81,6 +81,7 @@ public final class RuntimeInstaller {
         File marker=new File(root,".mobox-installed");
         if(!marker.createNewFile() && !marker.isFile())
             throw new IllegalStateException("Cannot finalize bundled runtime installation");
+        RuntimeManager.deleteVerifiedArchive(context,entry);
         notifyProgress(progress,"Runtime ready",1,1);
         return root;
     }
