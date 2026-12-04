@@ -6,7 +6,6 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -73,6 +72,21 @@ public final class RuntimeSmokeTest {
     static List<String> wineSmokeCommand() {
         return Arrays.asList("/usr/local/bin/box64",
                 "/wine-rootfs/usr/lib/wine/wine64", "--version");
+    }
+
+    static boolean outputMatchesExpected(String stage, String output) {
+        if (stage == null || output == null) return false;
+        String normalized = output.toLowerCase(java.util.Locale.ROOT);
+        switch (stage) {
+            case "proot-smoke":
+                return normalized.contains("mobox native proot smoke test ok");
+            case "box64-version":
+                return normalized.contains("box64");
+            case "wine-version":
+                return normalized.contains("wine-11");
+            default:
+                return false;
+        }
     }
 
     public static Report run(Context context) {
@@ -151,10 +165,17 @@ public final class RuntimeSmokeTest {
             }
             int exit = process.exitValue();
             String output = readLog(log);
-            boolean passed = exit == 0 && !output.trim().isEmpty();
-            return new Stage(name, passed, exit,
-                    passed ? "passed (exit 0): " + output : "failed (exit " + exit + "): " + output,
-                    log.getAbsolutePath());
+            boolean markerPresent = outputMatchesExpected(name, output);
+            boolean passed = exit == 0 && markerPresent;
+            String detail;
+            if (passed) {
+                detail = "passed (exit 0; expected output confirmed): " + output;
+            } else if (exit == 0) {
+                detail = "process exited 0 but expected output marker was missing: " + output;
+            } else {
+                detail = "failed (exit " + exit + "): " + output;
+            }
+            return new Stage(name, passed, exit, detail, log.getAbsolutePath());
         } catch (InterruptedException interrupted) {
             if (process != null) process.destroyForcibly();
             Thread.currentThread().interrupt();
