@@ -213,7 +213,7 @@ public final class RuntimeArchiveExtractor {
      */
     private static void createSafeGuestSymlink(Path root, Path linkPath, String target, String entryName)
             throws IOException {
-        if (target == null || target.isEmpty() || target.indexOf('\\\\') >= 0 || target.indexOf('\\0') >= 0) {
+        if (target == null || target.isEmpty() || target.indexOf('\\') >= 0 || target.indexOf('\0') >= 0) {
             throw new IOException("Invalid symbolic link target");
         }
 
