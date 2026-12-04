@@ -325,7 +325,8 @@ public final class MainActivity extends Activity {
 
         LinearLayout external = settingsGroup("External input", "Input devices supported by the game session");
         addComponentStatus(external, "Physical keyboard", true);
-        addComponentStatus(external, "Mouse and touch pointer", true);
+        addComponentStatus(external, "Touchscreen pointer", true);
+        addComponentStatus(external, "Physical mouse pointer", false);
         addComponentStatus(external, "Android gamepad buttons", true);
         addComponentStatus(external, "Gamepad analog axes", true);
         TextView note = muted("Input events are forwarded to the embedded X11 session. Individual games may require their own key or controller configuration.", 10);
@@ -354,6 +355,7 @@ public final class MainActivity extends Activity {
         addComponentStatus(components, "Box64 ARM64", bundle != null && bundle.box64().canExecute());
         addComponentStatus(components, "Wine 11", bundle != null && bundle.wine64().isFile());
         addComponentStatus(components, "Embedded X11 display", true);
+        addComponentStatus(components, "PipeWire / AAudio host", true);
         addComponentStatus(components, "DXVK / VKD3D", false);
         TextView componentNote = muted("DXVK and VKD3D are not bundled or exposed as selectable components yet. They will appear here only when a verified package and working installer are added.", 10);
         LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
