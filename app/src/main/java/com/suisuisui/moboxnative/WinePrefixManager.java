@@ -6,7 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-/** Initializes and tracks a real Wine prefix using the packaged Wine 11 wineboot program. */
+/** Initializes and tracks a real Wine prefix using Wine 11's wineboot command. */
 public final class WinePrefixManager {
     private WinePrefixManager() {}
 
@@ -27,7 +27,7 @@ public final class WinePrefixManager {
         return marker.isFile()?STATE_READY:STATE_PENDING;
     }
 
-    /** Runs Wine's own wineboot -u and marks the prefix ready only after system.reg exists. */
+    /** Runs Box64 -> Wine 11 -> wineboot -u and verifies the registry hive before marking ready. */
     public static synchronized void initialize(Context context,ContainerConfig config) throws Exception {
         if(config==null) throw new IllegalArgumentException("Container is required");
         if(!RuntimeBundle.RUNTIME_ID.equals(config.runtimeId))
@@ -40,20 +40,12 @@ public final class WinePrefixManager {
                 || !bundle.wine64().isFile())
             throw new IllegalStateException("Verified PRoot, Box64 and Wine 11 runtime files are required");
 
-        File wineboot=findWineboot(bundle.wineRoot());
-        if(wineboot==null)
-            throw new IllegalStateException("Wine 11 wineboot.exe was not found in the installed runtime");
-
-        String relative=bundle.wineRoot().getCanonicalFile().toPath()
-                .relativize(wineboot.getCanonicalFile().toPath()).toString().replace(File.separatorChar,'/');
-        String guestWineboot="/wine-rootfs/"+relative;
-        File containerRoot=prefix.getParentFile();
-        File logs=new File(containerRoot,"logs");
+        File logs=new File(prefix.getParentFile(),"logs");
         if(!logs.isDirectory() && !logs.mkdirs())
             throw new IllegalStateException("Cannot create container log directory");
         File log=new File(logs,"wineboot-init.log");
 
-        List<String> args=Arrays.asList(guestWineboot,"-u");
+        List<String> args=Arrays.asList("wineboot","-u");
         Process process=WineProcessSupervisor.startWineCommand(context,config,args,log);
         boolean finished;
         try {
@@ -74,20 +66,6 @@ public final class WinePrefixManager {
             throw new IllegalStateException("wineboot finished without creating system.reg; log: "+log.getAbsolutePath());
 
         markReadyForNativeInitializer(prefix);
-    }
-
-    private static File findWineboot(File wineRoot) throws Exception {
-        File root=wineRoot.getCanonicalFile();
-        String[] candidates={
-                "usr/lib/wine/wineboot.exe",
-                "usr/lib/wine/x86_64-windows/wineboot.exe",
-                "usr/lib/wine/wineboot/wineboot.exe"
-        };
-        for(String candidate:candidates) {
-            File file=new File(root,candidate).getCanonicalFile();
-            if(file.toPath().startsWith(root.toPath()) && file.isFile()) return file;
-        }
-        return null;
     }
 
     static void markReadyForNativeInitializer(File prefix) throws Exception {
