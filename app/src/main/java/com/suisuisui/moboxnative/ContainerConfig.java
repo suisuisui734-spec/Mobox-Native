@@ -15,12 +15,11 @@ public final class ContainerConfig {
                 || !name.matches("[A-Za-z0-9 _.-]+")) throw new IllegalArgumentException("Invalid container name");
         if (width < 640 || width > 3840 || height < 480 || height > 2160)
             throw new IllegalArgumentException("Resolution outside supported limits");
-        if (!"auto".equals(graphicsBackend) && !"virgl".equals(graphicsBackend)
-                && !"turnip".equals(graphicsBackend) && !"system".equals(graphicsBackend))
-            throw new IllegalArgumentException("Unknown graphics backend");
+        if (!"auto".equals(graphicsBackend))
+            throw new IllegalArgumentException("Only the automatic graphics profile is available until a backend is implemented and validated");
         this.id=id; this.name=name.trim();
         this.runtimeId=runtimeId == null ? "" : runtimeId;
-        this.graphicsBackend=graphicsBackend == null ? "auto" : graphicsBackend;
+        this.graphicsBackend="auto";
         this.width=width; this.height=height;
     }
 
@@ -43,8 +42,14 @@ public final class ContainerConfig {
 
     static ContainerConfig fromJson(JSONObject o) throws JSONException {
         if (o.getInt("schema_version") != 1) throw new JSONException("Unsupported container schema");
+        String backend = o.optString("graphics_backend", "auto");
+        // Older builds persisted these names before a real graphics backend was available.
+        // Normalize those placeholders so existing containers continue to open safely.
+        if ("virgl".equals(backend) || "turnip".equals(backend) || "system".equals(backend)) {
+            backend = "auto";
+        }
         return new ContainerConfig(o.getString("id"),o.getString("name"),
-            o.optString("runtime_id",""),o.optString("graphics_backend","auto"),
+            o.optString("runtime_id",""),backend,
             o.optInt("width",1280),o.optInt("height",720));
     }
 }

@@ -1,6 +1,7 @@
 package com.suisuisui.moboxnative;
 
 import org.junit.Test;
+import org.json.JSONObject;
 import static org.junit.Assert.*;
 
 public class ContainerConfigTest {
@@ -19,8 +20,25 @@ public class ContainerConfigTest {
         try { new ContainerConfig(ID,"Test","","auto",320,200); fail(); }
         catch(IllegalArgumentException expected) { }
     }
-    @Test public void rejectsUnknownGraphicsBackend() {
-        try { new ContainerConfig(ID,"Test","","random",1280,720); fail(); }
-        catch(IllegalArgumentException expected) { }
+    @Test public void rejectsUnimplementedGraphicsBackends() {
+        for (String backend : new String[]{"random", "turnip", "virgl", "system"}) {
+            try {
+                new ContainerConfig(ID, "Test", "", backend, 1280, 720);
+                fail("Expected unsupported backend to be rejected: " + backend);
+            } catch (IllegalArgumentException expected) { }
+        }
+    }
+
+    @Test public void migratesLegacyGraphicsPlaceholdersToAuto() throws Exception {
+        JSONObject json = new JSONObject();
+        json.put("schema_version", 1);
+        json.put("id", ID);
+        json.put("name", "Legacy container");
+        json.put("runtime_id", "");
+        json.put("graphics_backend", "turnip");
+        json.put("width", 1280);
+        json.put("height", 720);
+        ContainerConfig migrated = ContainerConfig.fromJson(json);
+        assertEquals("auto", migrated.graphicsBackend);
     }
 }

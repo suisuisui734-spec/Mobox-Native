@@ -157,7 +157,7 @@ public final class RuntimeSmokeTest {
             process = builder.start();
             boolean finished = process.waitFor(STAGE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             if (!finished) {
-                process.destroyForcibly();
+                ProcessTreeTerminator.terminate(process, 500L);
                 process.waitFor(3, TimeUnit.SECONDS);
                 return new Stage(name, false, -1,
                         "Timed out after " + STAGE_TIMEOUT_SECONDS + " seconds; " + readLog(log),
@@ -177,11 +177,11 @@ public final class RuntimeSmokeTest {
             }
             return new Stage(name, passed, exit, detail, log.getAbsolutePath());
         } catch (InterruptedException interrupted) {
-            if (process != null) process.destroyForcibly();
+            if (process != null) ProcessTreeTerminator.terminate(process, 500L);
             Thread.currentThread().interrupt();
             return new Stage(name, false, -1, "Interrupted", log.getAbsolutePath());
         } catch (Exception error) {
-            if (process != null) process.destroyForcibly();
+            if (process != null) ProcessTreeTerminator.terminate(process, 500L);
             String message = error.getMessage() == null
                     ? error.getClass().getSimpleName() : error.getMessage();
             return new Stage(name, false, -1, message, log.getAbsolutePath());

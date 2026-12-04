@@ -51,12 +51,12 @@ public final class WinePrefixManager {
         try {
             finished=process.waitFor(INITIALIZATION_TIMEOUT_SECONDS,TimeUnit.SECONDS);
         } catch(InterruptedException interrupted) {
-            process.destroyForcibly();
+            ProcessTreeTerminator.terminate(process, 750L);
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Wine prefix initialization was interrupted",interrupted);
         }
         if(!finished) {
-            process.destroyForcibly();
+            ProcessTreeTerminator.terminate(process, 750L);
             throw new IllegalStateException("Wine prefix initialization timed out; log: "+log.getAbsolutePath());
         }
         if(process.exitValue()!=0)

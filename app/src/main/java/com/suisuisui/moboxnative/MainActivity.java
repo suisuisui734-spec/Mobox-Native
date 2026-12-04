@@ -539,7 +539,7 @@ public final class MainActivity extends Activity {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(16), dp(8), dp(16), dp(4));
         TextView details = text("Name: " + cfg.name + "\nResolution: " + cfg.width + " × " + cfg.height
-            + "\nGraphics: " + cfg.graphicsBackend + "\nRuntime: "
+            + "\nGraphics profile: " + cfg.graphicsBackend + " (backend validation pending)\nRuntime: "
             + ((cfg.runtimeId == null || cfg.runtimeId.isEmpty()) ? "Not assigned" : cfg.runtimeId)
             + "\nPrefix: " + ((cfg.runtimeId == null || cfg.runtimeId.isEmpty())
                 ? "Runtime not assigned" : "Check prefix status"), 14, false);
