@@ -451,19 +451,65 @@ public final class MainActivity extends Activity {
         input.setHint("Container name");
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         new AlertDialog.Builder(this).setTitle("Create container")
-            .setMessage("A private workspace and empty Wine-prefix directory will be created.")
+            .setMessage("Create an isolated Windows environment with its own Wine prefix and game folder.")
             .setView(input).setNegativeButton("Cancel", null).setPositiveButton("Create", (d, w) -> {
                 String name = input.getText().toString().trim();
+                ProgressDialog progress = new ProgressDialog(this);
+                progress.setTitle("Creating container");
+                progress.setMessage("Preparing the isolated workspace…");
+                progress.setIndeterminate(true);
+                progress.setCancelable(false);
+                progress.setCanceledOnTouchOutside(false);
+                progress.show();
+
                 worker.execute(() -> {
+                    ContainerConfig created = null;
+                    String prefixError = null;
+                    boolean prefixReady = false;
                     try {
-                        ContainerManager.create(this, name);
+                        created = ContainerManager.create(this, name);
+                        if (!created.runtimeId.isEmpty()) {
+                            runOnUiThread(() -> {
+                                if (progress.isShowing())
+                                    progress.setMessage("Initializing Wine 11 prefix…");
+                            });
+                            try {
+                                WinePrefixManager.initialize(this, created);
+                                prefixReady = true;
+                            } catch (Exception error) {
+                                prefixError = error.getMessage() == null
+                                        ? error.getClass().getSimpleName() : error.getMessage();
+                            }
+                        }
+                        final ContainerConfig result = created;
+                        final boolean ready = prefixReady;
+                        final String error = prefixError;
                         runOnUiThread(() -> {
-                            Toast.makeText(this, "Container workspace created", Toast.LENGTH_SHORT).show();
+                            if (progress.isShowing()) progress.dismiss();
+                            if (isFinishing()) return;
+                            if (ready) {
+                                Toast.makeText(this, "Container created and Wine 11 initialized",
+                                        Toast.LENGTH_LONG).show();
+                            } else if (result.runtimeId.isEmpty()) {
+                                Toast.makeText(this, "Container created. Install Wine 11 to initialize its prefix.",
+                                        Toast.LENGTH_LONG).show();
+                            } else {
+                                new AlertDialog.Builder(this).setTitle("Container created")
+                                    .setMessage("The workspace is ready, but Wine prefix initialization failed. "
+                                            + "Open the container and retry initialization.\n\n" + error)
+                                    .setPositiveButton("OK", null).show();
+                            }
                             refreshContainers();
                         });
-                    } catch (Exception e) {
-                        runOnUiThread(() -> Toast.makeText(this, "Create failed: " + e.getMessage(),
-                            Toast.LENGTH_LONG).show());
+                    } catch (Exception error) {
+                        runOnUiThread(() -> {
+                            if (progress.isShowing()) progress.dismiss();
+                            if (!isFinishing()) new AlertDialog.Builder(this)
+                                .setTitle("Container creation failed")
+                                .setMessage(error.getMessage() == null
+                                        ? error.getClass().getSimpleName() : error.getMessage())
+                                .setPositiveButton("OK", null).show();
+                        });
                     }
                 });
             }).show();
@@ -522,8 +568,11 @@ public final class MainActivity extends Activity {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(16), dp(8), dp(16), dp(4));
         TextView details = text("Name: " + cfg.name + "\nResolution: " + cfg.width + " × " + cfg.height
-            + "\nGraphics profile: " + cfg.graphicsBackend + " (backend validation pending)\nRuntime: "
-            + ((cfg.runtimeId == null || cfg.runtimeId.isEmpty()) ? "Not assigned" : cfg.runtimeId)
+            + "\nGraphics profile: " + cfg.graphicsBackend + " (automatic)"
+            + "\nBox64 preset: " + cfg.box64Preset
+            + "\nCustom variables: " + cfg.environmentMap().size()
+            + "\nRuntime: " + ((cfg.runtimeId == null || cfg.runtimeId.isEmpty())
+                ? "Not assigned" : "Wine 11")
             + "\nPrefix: " + ((cfg.runtimeId == null || cfg.runtimeId.isEmpty())
                 ? "Runtime not assigned" : "Check prefix status"), 14, false);
         panel.addView(details);
@@ -547,10 +596,14 @@ public final class MainActivity extends Activity {
         })));
 
         panel.addView(button("CHANGE DISPLAY RESOLUTION", () -> showResolutionPicker(cfg)));
+        panel.addView(button("BOX64 PRESET", () -> showBox64PresetPicker(cfg)));
+        panel.addView(button("ENVIRONMENT VARIABLES", () -> showEnvironmentVariablesEditor(cfg)));
+        panel.addView(button("LAUNCH INSTALLED GAME", () -> showInstalledGames(cfg)));
 
         panel.addView(button("INITIALIZE WINE PREFIX", () -> worker.execute(() -> {
             try {
-                WinePrefixManager.initialize(this, cfg);
+                ContainerConfig current = ContainerManager.open(this, cfg.id);
+                WinePrefixManager.initialize(this, current);
                 runOnUiThread(() -> {
                     Toast.makeText(this, "Wine prefix initialized", Toast.LENGTH_LONG).show();
                     refreshContainers();
@@ -561,23 +614,9 @@ public final class MainActivity extends Activity {
             }
         })));
 
-        panel.addView(button("IMPORT WINDOWS GAME FOLDER", () -> {
-            EngineStatus.Report report = EngineStatus.inspect(this);
-            if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_INTEGRATED) {
-                showLaunchBlockedDialog();
-            } else {
-                selectWindowsGameFolder(cfg);
-            }
-        }));
+        panel.addView(button("IMPORT WINDOWS GAME FOLDER", () -> selectWindowsGameFolder(cfg)));
 
-        panel.addView(button("SELECT A SINGLE WINDOWS EXE", () -> {
-            EngineStatus.Report report = EngineStatus.inspect(this);
-            if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_INTEGRATED) {
-                showLaunchBlockedDialog();
-            } else {
-                selectWindowsGame(cfg);
-            }
-        }));
+        panel.addView(button("SELECT A SINGLE WINDOWS EXE", () -> selectWindowsGame(cfg)));
 
         panel.addView(button("DELETE CONTAINER", () -> new AlertDialog.Builder(this)
             .setTitle("Delete " + cfg.name + "?")
@@ -600,11 +639,6 @@ public final class MainActivity extends Activity {
     }
 
     private void openGameLibrary() {
-        EngineStatus.Report report = EngineStatus.inspect(this);
-        if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_INTEGRATED) {
-            showLaunchBlockedDialog();
-            return;
-        }
         worker.execute(() -> {
             try {
                 List<ContainerConfig> list = ContainerManager.list(this);
@@ -667,6 +701,121 @@ public final class MainActivity extends Activity {
                     }
                 });
             }).setNegativeButton("Close", null).show();
+    }
+
+    private void showBox64PresetPicker(ContainerConfig cfg) {
+        String[] ids = Box64PresetConfig.ids();
+        String[] labels = {"Stability", "Conservative", "Intermediate", "Performance"};
+        int selected = 0;
+        for (int i = 0; i < ids.length; i++) {
+            if (ids[i].equals(cfg.box64Preset)) selected = i;
+        }
+        new AlertDialog.Builder(this)
+            .setTitle("Box64 preset")
+            .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                dialog.dismiss();
+                worker.execute(() -> {
+                    try {
+                        ContainerConfig updated = cfg.withBox64Preset(ids[which]);
+                        ContainerManager.update(this, updated);
+                        runOnUiThread(() -> {
+                            Toast.makeText(this, "Box64 preset saved: " + labels[which],
+                                    Toast.LENGTH_SHORT).show();
+                            refreshContainers();
+                        });
+                    } catch (Exception error) {
+                        runOnUiThread(() -> new AlertDialog.Builder(this)
+                            .setTitle("Preset update failed")
+                            .setMessage(error.getMessage())
+                            .setPositiveButton("OK", null).show());
+                    }
+                });
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
+
+    private void showEnvironmentVariablesEditor(ContainerConfig cfg) {
+        EditText input = new EditText(this);
+        input.setGravity(Gravity.TOP | Gravity.START);
+        input.setMinLines(5);
+        input.setMaxLines(10);
+        input.setText(cfg.environmentVariables);
+        input.setHint("MESA_EXTENSION_MAX_YEAR=2003\nDXVK_HUD=fps");
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setPadding(dp(12), dp(6), dp(12), dp(6));
+        scroll.addView(input);
+        new AlertDialog.Builder(this)
+            .setTitle("Environment variables")
+            .setMessage("One KEY=VALUE per line. Launcher-managed paths are protected.")
+            .setView(scroll)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save", (dialog, which) -> {
+                try {
+                    ContainerConfig updated = cfg.withEnvironmentVariables(input.getText().toString());
+                    worker.execute(() -> {
+                        try {
+                            ContainerManager.update(this, updated);
+                            runOnUiThread(() -> {
+                                Toast.makeText(this, "Environment variables saved",
+                                        Toast.LENGTH_SHORT).show();
+                                refreshContainers();
+                            });
+                        } catch (Exception error) {
+                            runOnUiThread(() -> new AlertDialog.Builder(this)
+                                .setTitle("Environment save failed")
+                                .setMessage(error.getMessage())
+                                .setPositiveButton("OK", null).show());
+                        }
+                    });
+                } catch (IllegalArgumentException invalid) {
+                    new AlertDialog.Builder(this).setTitle("Invalid environment variables")
+                        .setMessage(invalid.getMessage()).setPositiveButton("OK", null).show();
+                }
+            })
+            .show();
+    }
+
+    private void showInstalledGames(ContainerConfig cfg) {
+        EngineStatus.Report report = EngineStatus.inspect(this);
+        if (!report.ready() || !runtimeSmokePassed || !GAME_DISPLAY_BACKEND_INTEGRATED) {
+            showLaunchBlockedDialog();
+            return;
+        }
+        worker.execute(() -> {
+            try {
+                List<GameLibraryManager.GameEntry> games = GameLibraryManager.list(this, cfg);
+                runOnUiThread(() -> {
+                    if (isFinishing()) return;
+                    if (games.isEmpty()) {
+                        new AlertDialog.Builder(this).setTitle("No installed games")
+                            .setMessage("Import a Windows game folder or an .exe into this container first.")
+                            .setPositiveButton("Import folder", (dialog, which) -> selectWindowsGameFolder(cfg))
+                            .setNeutralButton("Import EXE", (dialog, which) -> selectWindowsGame(cfg))
+                            .setNegativeButton("Close", null).show();
+                        return;
+                    }
+                    String[] labels = new String[games.size()];
+                    for (int i = 0; i < games.size(); i++) {
+                        GameLibraryManager.GameEntry game = games.get(i);
+                        labels[i] = game.displayName + " — " + game.relativePath;
+                    }
+                    new AlertDialog.Builder(this).setTitle("Installed Windows games")
+                        .setItems(labels, (dialog, which) ->
+                            launchGameDisplay(cfg, games.get(which).relativePath))
+                        .setNegativeButton("Close", null).show();
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    if (!isFinishing()) new AlertDialog.Builder(this)
+                        .setTitle("Game library error")
+                        .setMessage(error.getMessage())
+                        .setPositiveButton("OK", null).show();
+                });
+            }
+        });
     }
 
     private void selectWindowsGameFolder(ContainerConfig cfg) {
@@ -754,7 +903,7 @@ public final class MainActivity extends Activity {
                 File dir = new File(new File(new File(getFilesDir(), "containers"), cfg.id), "games");
                 if (!dir.isDirectory() && !dir.mkdirs())
                     throw new IllegalStateException("Cannot create game library");
-                File exe = new File(dir, "selected-game.exe");
+                File exe = GameLibraryManager.uniqueExecutableDestination(dir, displayName);
                 try (InputStream in = getContentResolver().openInputStream(uri);
                      FileOutputStream out = new FileOutputStream(exe, false)) {
                     if (in == null) throw new IllegalStateException("Cannot read selected file");
@@ -763,7 +912,8 @@ public final class MainActivity extends Activity {
                     while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
                     out.getFD().sync();
                 }
-                runOnUiThread(() -> launchGameDisplay(cfg, "games/selected-game.exe"));
+                String relativePath = "games/" + exe.getName();
+                runOnUiThread(() -> launchGameDisplay(cfg, relativePath));
             } catch (Exception error) {
                 runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Windows EXE import failed")
                     .setMessage(error.getMessage()).setPositiveButton("OK", null).show());
