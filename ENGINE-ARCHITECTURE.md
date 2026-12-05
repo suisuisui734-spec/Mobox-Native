@@ -32,7 +32,7 @@ The JNI Vulkan diagnostic enumerates the Android physical device and selected fe
 
 ## Runtime package boundaries
 
-The app ships as one APK. It embeds the System Core: Android-Bionic PRoot and Box64 host executables in `jniLibs/arm64-v8a`, plus the ARM64/glibc guest rootfs with its Box64 component. First launch extracts and validates the System Core from `assets/system-core.tar.zst`.
+The app ships as one APK. It embeds the Android-Bionic PRoot host executable in `jniLibs/arm64-v8a`, plus the ARM64/glibc guest rootfs containing the Box64 executable and its glibc dependencies. First launch extracts and validates the System Core from `assets/system-core.tar.zst`.
 
 Wine 11 WoW64 is a separately downloaded package with a versioned `mobox-runtime.json` manifest. The downloader verifies HTTPS, exact size and SHA-256; installation validates the Wine ELF and wineboot PE32+ launcher before writing the installed marker. The v0.1.0 composite release is reused only as the pinned source input for creating the standalone Wine archive. Routine APK builds do not rebuild Wine 11.
 

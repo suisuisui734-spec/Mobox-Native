@@ -30,10 +30,6 @@ public final class SystemCoreManager {
         return new File(context.getApplicationInfo().nativeLibraryDir, "libproot.so");
     }
 
-    public static File hostBox64(Context context) {
-        return new File(context.getApplicationInfo().nativeLibraryDir, "libbox64.so");
-    }
-
     public static File linuxRoot(Context context) {
         return new File(root(context), "linux-rootfs");
     }
