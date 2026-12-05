@@ -368,12 +368,13 @@ public final class MainActivity extends Activity {
         LinearLayout components = settingsGroup("Installed components", "System Core and optional runtime components");
         boolean coreReady = coreReport.ready;
         boolean hostProot = ElfBinaryInspector.isAarch64Executable(SystemCoreManager.hostProot(this));
-        boolean hostBox64 = ElfBinaryInspector.isAarch64Executable(SystemCoreManager.hostBox64(this));
+        File guestBox64 = new File(SystemCoreManager.linuxRoot(this), "usr/local/bin/box64");
+        boolean guestBox64Ready = ElfBinaryInspector.isAarch64Executable(guestBox64) && guestBox64.canExecute();
         File wineRoot = WineRuntimeManager.find(this);
         boolean wineInstalled = wineRoot != null;
         addComponentStatus(components, "System Core", coreReady);
         addComponentStatus(components, "PRoot ARM64", coreReady && hostProot);
-        addComponentStatus(components, "Box64 Android/Bionic", coreReady && hostBox64);
+        addComponentStatus(components, "Box64 ARM64/glibc", coreReady && guestBox64Ready);
         addComponentStatus(components, "Wine 11 WoW64", wineInstalled);
         addComponentStatus(components, "Embedded X11 display", true);
         addComponentStatus(components, "PipeWire / AAudio host", true);
