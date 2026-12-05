@@ -30,10 +30,6 @@ public final class SystemCoreManager {
         return new File(context.getApplicationInfo().nativeLibraryDir, "libproot.so");
     }
 
-    public static File hostBox64(Context context) {
-        return new File(context.getApplicationInfo().nativeLibraryDir, "libbox64.so");
-    }
-
     public static File linuxRoot(Context context) {
         return new File(root(context), "linux-rootfs");
     }
@@ -61,9 +57,11 @@ public final class SystemCoreManager {
                     || !glibcLoader.isFile()) {
                 return new Report(false, "ARM64 glibc rootfs, loader or Box64 component is missing.");
             }
-            if (!ElfBinaryInspector.isAarch64Executable(hostProot(context))
-                    || !ElfBinaryInspector.isAarch64Executable(hostBox64(context))) {
-                return new Report(false, "APK host PRoot or Android/Bionic Box64 executable is missing or invalid.");
+            if (!ElfBinaryInspector.isAarch64Executable(hostProot(context))) {
+                return new Report(false, "APK host PRoot executable is missing or invalid.");
+            }
+            if (!guestBox64.canExecute()) {
+                return new Report(false, "Bundled guest Box64 is not marked executable.");
             }
 
             File marker = new File(root, ".system-core-ready");

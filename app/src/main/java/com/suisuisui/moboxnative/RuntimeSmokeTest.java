@@ -113,8 +113,7 @@ public final class RuntimeSmokeTest {
         List<PRootLauncher.BindMount> binds = Arrays.asList(
                 new PRootLauncher.BindMount(new File("/system"), "/system"),
                 new PRootLauncher.BindMount(new File("/apex"), "/apex"),
-                new PRootLauncher.BindMount(bundle.wineRoot(), "/wine-rootfs"),
-                new PRootLauncher.BindMount(bundle.box64(), "/usr/local/bin/box64"));
+                new PRootLauncher.BindMount(bundle.wineRoot(), "/wine-rootfs"));
 
         File prootTempDirectory = context.getDir("proot-tmp", Context.MODE_PRIVATE);
         Stage proot = runStage(bundle, binds, "proot-smoke",

@@ -50,9 +50,10 @@ public final class EngineStatus {
 
         SystemCoreManager.Report core = SystemCoreManager.inspect(context);
         File prootFile = SystemCoreManager.hostProot(context);
-        File box64File = SystemCoreManager.hostBox64(context);
+        File box64File = new File(SystemCoreManager.linuxRoot(context), "usr/local/bin/box64");
         boolean proot = core.ready && ElfBinaryInspector.isAarch64Executable(prootFile);
-        boolean box64 = core.ready && ElfBinaryInspector.isAarch64Executable(box64File);
+        boolean box64 = core.ready && box64File.isFile() && box64File.canExecute()
+                && ElfBinaryInspector.isAarch64Executable(box64File);
 
         File wineRoot = WineRuntimeManager.find(context);
         File wineFile = WineRuntimeManager.wine64(context);
@@ -68,7 +69,7 @@ public final class EngineStatus {
                 : "Optional JNI diagnostics bridge unavailable (not required by the Java launcher); ")
                 + (core.ready ? core.detail + "; " : "System Core unavailable: " + core.detail + "; ")
                 + (proot ? "Android ARM64 PRoot valid; " : "Android ARM64 PRoot missing or invalid; ")
-                + (box64 ? "Android/Bionic Box64 valid; " : "Android/Bionic Box64 missing or invalid; ")
+                + (box64 ? "ARM64/glibc guest Box64 valid; " : "ARM64/glibc guest Box64 missing, non-executable or invalid; ")
                 + (wine ? "separately installed Wine 11 ELF valid; " : "Wine 11 runtime not installed or invalid; ")
                 + (wineboot ? "Wineboot PE32+ x86_64 launcher valid; " : "Wineboot launcher missing or invalid; ")
                 + (launcher

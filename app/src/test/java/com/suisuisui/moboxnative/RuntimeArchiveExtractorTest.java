@@ -100,6 +100,38 @@ public class RuntimeArchiveExtractorTest {
         return f;
     }
 
+    private File tarWithNestedSymlinkThroughAlias(File dir, String name) throws Exception {
+        File f = new File(dir, name);
+        try (TarArchiveOutputStream out = new TarArchiveOutputStream(new FileOutputStream(f))) {
+            TarArchiveEntry varLink = new TarArchiveEntry(
+                    "var", org.apache.commons.compress.archivers.tar.TarConstants.LF_SYMLINK);
+            varLink.setLinkName("/usr/var");
+            out.putArchiveEntry(varLink);
+            out.closeArchiveEntry();
+
+            TarArchiveEntry aliasedDirectory = new TarArchiveEntry("var/lib/");
+            aliasedDirectory.setMode(0755);
+            out.putArchiveEntry(aliasedDirectory);
+            out.closeArchiveEntry();
+
+            TarArchiveEntry nestedLink = new TarArchiveEntry(
+                    "var/lib/current", org.apache.commons.compress.archivers.tar.TarConstants.LF_SYMLINK);
+            nestedLink.setLinkName("../../cache/current");
+            out.putArchiveEntry(nestedLink);
+            out.closeArchiveEntry();
+
+            byte[] data = "resolved-through-real-parent".getBytes("UTF-8");
+            TarArchiveEntry target = new TarArchiveEntry("usr/cache/current");
+            target.setSize(data.length);
+            target.setMode(0644);
+            out.putArchiveEntry(target);
+            out.write(data);
+            out.closeArchiveEntry();
+            out.finish();
+        }
+        return f;
+    }
+
     @Test public void convertsAbsoluteGuestSymlinkToSafeRelativeLink() throws Exception {
         File temp=Files.createTempDirectory("mobox-tar-absolute-link").toFile();
         File archive=tarWithSymlink(temp,"absolute-link.tar","var","/usr/var",
@@ -110,6 +142,20 @@ public class RuntimeArchiveExtractorTest {
                 new File(root,"var/cache/status").toPath()),"UTF-8"));
         Path stored=Files.readSymbolicLink(new File(root,"var").toPath());
         assertFalse("The stored link must not point at the Android host root",stored.isAbsolute());
+    }
+
+    @Test public void nestedSymlinkTargetUsesRealParentAfterAncestorAlias() throws Exception {
+        File temp = Files.createTempDirectory("mobox-tar-nested-alias").toFile();
+        File archive = tarWithNestedSymlinkThroughAlias(temp, "nested-alias.tar");
+        File root = RuntimeArchiveExtractor.extractTar(archive, new File(temp, "root"));
+
+        Path alias = new File(root, "var").toPath();
+        Path nestedLink = new File(root, "usr/var/lib/current").toPath();
+        assertTrue(Files.isSymbolicLink(alias));
+        assertTrue(Files.isSymbolicLink(nestedLink));
+        assertEquals("../../cache/current", Files.readSymbolicLink(nestedLink).toString());
+        assertEquals("resolved-through-real-parent", new String(
+                Files.readAllBytes(new File(root, "var/lib/current").toPath()), "UTF-8"));
     }
 
     @Test public void rejectsAbsoluteGuestSymlinkThatEscapesRootAndCleansStaging() throws Exception {

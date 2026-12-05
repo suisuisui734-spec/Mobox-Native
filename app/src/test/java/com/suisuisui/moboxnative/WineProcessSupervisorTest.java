@@ -41,7 +41,7 @@ public class WineProcessSupervisorTest {
                 "Game", "", "wined3d", 1280, 720);
         java.util.Map<String, String> environment = new java.util.HashMap<>();
         WineProcessSupervisor.applyContainerSettings(environment, config);
-        assertEquals("d3d8,d3d9,d3d10,d3d10core,d3d11,dxgi=b",
+        assertEquals("d3d8,d3d9,d3d10,d3d10core,d3d11,d3d12,d3d12core,dxgi=b",
                 environment.get("WINEDLLOVERRIDES"));
     }
 
@@ -60,7 +60,7 @@ public class WineProcessSupervisorTest {
                 .withEnvironmentVariables("WINEDLLOVERRIDES=d3d11=n");
         java.util.Map<String, String> environment = new java.util.HashMap<>();
         WineProcessSupervisor.applyContainerSettings(environment, config);
-        assertEquals("d3d8,d3d9,d3d10,d3d10core,d3d11,dxgi=b",
+        assertEquals("d3d8,d3d9,d3d10,d3d10core,d3d11,d3d12,d3d12core,dxgi=b",
                 environment.get("WINEDLLOVERRIDES"));
     }
 

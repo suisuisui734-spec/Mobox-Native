@@ -122,9 +122,17 @@ public final class RuntimeArchiveExtractor {
                     if (entry.isLink() || entry.isCharacterDevice() || entry.isBlockDevice() || entry.isFIFO()
                             || (!entry.isDirectory() && !entry.isFile()))
                         throw new IOException("Unsupported TAR entry type");
-                    Path safe=out.toFile().getCanonicalFile().toPath();
+                    Path safe = resolveGuestPath(root, out, false);
                     if (!safe.startsWith(root)) throw new IOException("TAR path resolves outside runtime root");
-                    if (entry.isDirectory()) { Files.createDirectories(safe); continue; }
+                    if (entry.isDirectory()) {
+                        if (Files.exists(safe, LinkOption.NOFOLLOW_LINKS)
+                                && (!Files.isDirectory(safe, LinkOption.NOFOLLOW_LINKS)
+                                    || Files.isSymbolicLink(safe))) {
+                            throw new IOException("TAR directory collides with an existing non-directory entry");
+                        }
+                        Files.createDirectories(safe);
+                        continue;
+                    }
                     Files.createDirectories(safe.getParent());
                     if (Files.exists(safe,LinkOption.NOFOLLOW_LINKS)) throw new IOException("TAR entry collision");
                     long size=0;
@@ -148,30 +156,104 @@ public final class RuntimeArchiveExtractor {
      * Rebase them into this extracted root and store a relative link so it remains
      * valid after the staging directory is atomically renamed to its final path.
      */
-    private static void createSafeGuestSymlink(Path root,Path linkPath,String target,String entryName)
+    /**
+     * Resolve a logical guest path through every already-created guest symlink.
+     * Unlike File.getCanonicalFile(), this also handles dangling links such as
+     * /var -> /usr/var before the target directory has been created.
+     */
+    private static Path resolveGuestPath(Path root, Path path, boolean followFinalSymlink)
             throws IOException {
-        if (target==null || target.isEmpty() || target.indexOf('\\')>=0 || target.indexOf('\0')>=0)
+        return resolveGuestPath(root, path, followFinalSymlink, 0);
+    }
+
+    private static Path resolveGuestPath(Path root, Path path, boolean followFinalSymlink, int depth)
+            throws IOException {
+        if (depth > 40) throw new IOException("Too many nested guest symbolic links");
+        Path normalized = path.normalize();
+        if (!normalized.isAbsolute()) normalized = root.resolve(normalized).normalize();
+        if (!normalized.startsWith(root)) throw new IOException("Guest path escapes runtime root");
+
+        Path relative = root.relativize(normalized);
+        Path resolved = root;
+        for (int i = 0; i < relative.getNameCount(); i++) {
+            Path candidate = resolved.resolve(relative.getName(i)).normalize();
+            if (!candidate.startsWith(root)) throw new IOException("Guest path escapes runtime root");
+            boolean finalComponent = i == relative.getNameCount() - 1;
+
+            if (Files.isSymbolicLink(candidate) && (!finalComponent || followFinalSymlink)) {
+                Path linkTarget = Files.readSymbolicLink(candidate);
+                Path targetPath;
+                if (linkTarget.isAbsolute()) {
+                    String guestTarget = linkTarget.toString();
+                    while (guestTarget.startsWith("/")) guestTarget = guestTarget.substring(1);
+                    targetPath = root.resolve(guestTarget).normalize();
+                } else {
+                    targetPath = resolved.resolve(linkTarget).normalize();
+                }
+                if (!targetPath.startsWith(root) || targetPath.equals(candidate)) {
+                    throw new IOException("Guest symbolic link escapes runtime root or points to itself");
+                }
+                resolved = resolveGuestPath(root, targetPath, true, depth + 1);
+            } else {
+                if (!finalComponent && Files.exists(candidate, LinkOption.NOFOLLOW_LINKS)
+                        && !Files.isDirectory(candidate, LinkOption.NOFOLLOW_LINKS)) {
+                    throw new IOException("Guest path component is not a directory: " + candidate);
+                }
+                resolved = candidate;
+            }
+        }
+        return resolved;
+    }
+
+    /**
+     * TAR archives for Linux guests sometimes store absolute links such as
+     * /var/run. Those paths are guest-root absolute, not Android host absolute.
+     * The physical parent must be resolved first: entries may be nested below an
+     * earlier alias such as /var -> /usr/var, including while that link is dangling.
+     */
+    private static void createSafeGuestSymlink(Path root, Path linkPath, String target, String entryName)
+            throws IOException {
+        if (target == null || target.isEmpty() || target.indexOf('\\') >= 0 || target.indexOf('\0') >= 0) {
             throw new IOException("Invalid symbolic link target");
+        }
+
+        Path actualParent = resolveGuestPath(root, linkPath.getParent(), true);
+        if (!actualParent.startsWith(root)) throw new IOException("Symbolic link parent escapes runtime root");
+        Files.createDirectories(actualParent);
+        actualParent = actualParent.toRealPath();
+        if (!actualParent.startsWith(root)) throw new IOException("Symbolic link parent resolves outside runtime root");
+
         Path targetPath;
         try {
-            Path raw=Paths.get(target);
+            Path raw = Paths.get(target);
             if (raw.isAbsolute()) {
-                String guestPath = target;
-                while (guestPath.startsWith("/")) guestPath = guestPath.substring(1);
-                targetPath = root.resolve(guestPath).normalize();
+                String guestTarget = target;
+                while (guestTarget.startsWith("/")) guestTarget = guestTarget.substring(1);
+                targetPath = root.resolve(guestTarget).normalize();
             } else {
-                targetPath = linkPath.getParent().resolve(raw).normalize();
+                // Relative TAR symlink targets are relative to the directory in
+                // which the physical link is created, after resolving its aliases.
+                targetPath = actualParent.resolve(raw).normalize();
             }
         } catch (InvalidPathException invalid) {
-            throw new IOException("Invalid symbolic link target",invalid);
+            throw new IOException("Invalid symbolic link target", invalid);
         }
-        if (!targetPath.startsWith(root) || targetPath.equals(linkPath))
+        if (!targetPath.startsWith(root)) {
+            throw new IOException("Symbolic link escapes runtime root");
+        }
+
+        Path actualTarget = resolveGuestPath(root, targetPath, true);
+        if (!actualTarget.startsWith(root)) throw new IOException("Symbolic link target resolves outside runtime root");
+        Path actualLink = actualParent.resolve(linkPath.getFileName()).normalize();
+        if (!actualLink.startsWith(root) || actualTarget.equals(actualLink)) {
             throw new IOException("Symbolic link escapes runtime root or points to itself");
-        Files.createDirectories(linkPath.getParent());
-        Path relative=linkPath.getParent().relativize(targetPath);
-        if (Files.exists(linkPath,LinkOption.NOFOLLOW_LINKS))
+        }
+        if (Files.exists(actualLink, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Symbolic link destination already exists");
-        Files.createSymbolicLink(linkPath,relative);
+        }
+
+        Path relative = actualParent.relativize(actualTarget);
+        Files.createSymbolicLink(actualLink, relative);
     }
 
     private static void checkSize(long entry,long total) throws IOException {

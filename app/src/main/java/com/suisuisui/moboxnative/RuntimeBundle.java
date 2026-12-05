@@ -25,8 +25,8 @@ public final class RuntimeBundle {
     public File proot() { return new File(nativeLibraryDirectory, "libproot.so"); }
     public File linuxRoot() { return linuxRoot; }
     public File wineRoot() { return wineRoot; }
-    /** Android/Bionic Box64 host executable, mounted into the ARM64 glibc guest. */
-    public File box64() { return new File(nativeLibraryDirectory, "libbox64.so"); }
+    /** ARM64/glibc Box64 executable already installed inside the bundled guest rootfs. */
+    public File box64() { return new File(linuxRoot, "usr/local/bin/box64"); }
     public File wine64() { return new File(wineRoot, "usr/lib/wine/wine64"); }
     public File wineboot() { return new File(wineRoot, "usr/lib/wine/x86_64-windows/wineboot.exe"); }
 
